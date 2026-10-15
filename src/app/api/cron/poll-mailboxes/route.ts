@@ -13,6 +13,7 @@ import {
 } from "@/lib/ticketIngestion";
 import { getAIProviderForCompany, type AIProvider, type AgentSkills } from "@/lib/ai";
 import { stripQuotedReply } from "@/lib/emailQuote";
+import { isAutomatedEmail } from "@/lib/automatedEmail";
 import type { WorkingHoursConfig } from "@/lib/workingHours";
 
 export const maxDuration = 300;
@@ -204,6 +205,11 @@ async function pollMicrosoftCompany(
       continue;
     }
 
+    if (isAutomatedEmail(message.fromEmail, message.subject)) {
+      skippedJunk += 1;
+      continue;
+    }
+
     // Graph's own Focused/Other classification is the junk signal here —
     // "other" is treated as junk outright, no AI call needed.
     if (message.inferenceClassification === "other") {
@@ -366,6 +372,11 @@ async function pollImapCompany(
       blockedSenderEmails.has(message.fromEmail.toLowerCase())
     ) {
       skippedBlocked += 1;
+      continue;
+    }
+
+    if (isAutomatedEmail(message.fromEmail, message.subject)) {
+      skippedJunk += 1;
       continue;
     }
 

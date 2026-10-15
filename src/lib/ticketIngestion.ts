@@ -580,6 +580,8 @@ export async function createTicketFromEmail(
     if (
       opts.workingHoursConfig?.enabled &&
       opts.workingHoursConfig.autoReplyBody &&
+      // Never answer an echo of our own auto-reply — that's how loops start.
+      !email.subject?.includes("We received your message:") &&
       isOutsideWorkingHours(opts.workingHoursConfig, email.receivedAt, opts.companyTimezone)
     ) {
       await sendOutOfHoursAutoReply(
