@@ -37,8 +37,10 @@ export async function updateSession(
   );
 
   // Refreshes the session cookie if expired. Do not run logic between
-  // createServerClient and getUser() — it can desync the session cookie.
-  await supabase.auth.getUser();
+  // createServerClient and getClaims() — it can desync the session cookie.
+  // getClaims() verifies the JWT locally (asymmetric signing keys), so this
+  // no longer costs an Auth server round trip on every request.
+  await supabase.auth.getClaims();
 
   return supabaseResponse;
 }
