@@ -1,23 +1,18 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { ThemingForm } from "./ThemingForm";
 import type { CompanyThemeConfig } from "@/lib/companyTheme";
 
 export default async function ThemingPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, company_id")
-    .eq("id", user.id)
-    .single();
+  const profile = await getCurrentProfile();
 
   if (profile?.role !== "company_admin" || !profile.company_id) {
     redirect("/dashboard");

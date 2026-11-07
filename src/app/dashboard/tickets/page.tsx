@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { buildAgentNameMap } from "@/lib/agentNames";
 import { formatDuration } from "@/lib/duration";
 import { formatDateTime } from "@/lib/formatDate";
@@ -70,19 +71,13 @@ export default async function TicketsListPage({
   const params = await searchParams;
   const t = await getTranslations();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, company_id, auto_refresh_enabled, auto_refresh_interval_minutes")
-    .eq("id", user.id)
-    .single();
+  const profile = await getCurrentProfile();
 
   if (
     (profile?.role !== "company_admin" &&
@@ -96,6 +91,14 @@ export default async function TicketsListPage({
   // Everyone defaults to seeing the whole company's tickets; either can flip
   // to just their own via ?mine=me / ?mine=all.
   const showMineOnly = params.mine === "me";
+
+  // Started before the timezone lookup so it doesn't wait on it. Supabase
+  // query builders are lazy, so .then() is what actually sends the request.
+  const agentsQuery = supabase
+    .from("profiles")
+    .select("id, full_name, disabled")
+    .eq("company_id", profile.company_id)
+    .then((res) => res);
 
   const timezone = await getCompanyTimezone(supabase, profile.company_id);
   const from = params.from || daysAgoLocalDateString(timezone, 15);
@@ -132,13 +135,7 @@ export default async function TicketsListPage({
     );
   }
 
-  const [{ data: allTickets }, { data: agents }] = await Promise.all([
-    query,
-    supabase
-      .from("profiles")
-      .select("id, full_name, disabled")
-      .eq("company_id", profile.company_id),
-  ]);
+  const [{ data: allTickets }, { data: agents }] = await Promise.all([query, agentsQuery]);
 
   const agentNameById = await buildAgentNameMap(agents ?? []);
 

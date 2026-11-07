@@ -1,3 +1,4 @@
+import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AIProvider,
@@ -30,6 +31,7 @@ export class OpenAIProvider implements AIProvider {
 
   async classify(subject: string, body: string): Promise<ClassifyResult> {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,

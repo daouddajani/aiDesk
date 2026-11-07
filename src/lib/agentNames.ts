@@ -6,11 +6,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function buildAgentNameMap(
   agents: { id: string; full_name: string | null; disabled?: boolean }[],
 ): Promise<Map<string, string>> {
-  const adminClient = createAdminClient();
-  const { data: usersPage } = await adminClient.auth.admin.listUsers();
-  const emailById = new Map(
-    (usersPage?.users ?? []).map((u) => [u.id, u.email ?? null]),
-  );
+  // The email lookup lists auth users across the whole platform, so skip it
+  // entirely when every agent already has a name.
+  let emailById = new Map<string, string | null>();
+  if (agents.some((a) => !a.full_name)) {
+    const { data: usersPage } = await createAdminClient().auth.admin.listUsers({
+      perPage: 1000,
+    });
+    emailById = new Map((usersPage?.users ?? []).map((u) => [u.id, u.email ?? null]));
+  }
 
   return new Map(
     agents.map((a) => [

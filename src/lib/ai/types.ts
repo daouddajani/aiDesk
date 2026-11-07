@@ -48,3 +48,8 @@ export interface AIProvider {
     excludeTicketId?: string,
   ): Promise<SuggestedAnswer[]>;
 }
+
+// Upper bound on any single AI provider HTTP call, so a hung provider can't
+// stall a page render or a mailbox poll; callers already treat errors as
+// "skip AI".
+export const AI_TIMEOUT_MS = 15_000;

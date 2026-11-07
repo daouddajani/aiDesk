@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { buildAgentNameMap } from "@/lib/agentNames";
 import { formatDateTime } from "@/lib/formatDate";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
@@ -24,48 +25,54 @@ export default async function ArchivedTicketsPage({
   const params = await searchParams;
   const t = await getTranslations();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, company_id")
-    .eq("id", user.id)
-    .single();
+  const profile = await getCurrentProfile();
 
   if (profile?.role !== "company_admin" || !profile.company_id) {
     redirect("/dashboard");
   }
 
-  const [{ data: tickets }, { data: agents }] = await Promise.all([
+  // The archive only ever grows, so count it and fetch just the current page
+  // rather than loading every archived ticket to slice in memory.
+  const [{ count }, { data: agents }, timezone] = await Promise.all([
     supabase
       .from("tickets")
-      .select(
-        "id, subject, sender_email, sender_name, assigned_agent_id, archived_at",
-      )
+      .select("id", { count: "exact", head: true })
       .eq("company_id", profile.company_id)
-      .not("archived_at", "is", null)
-      .order("archived_at", { ascending: false }),
+      .not("archived_at", "is", null),
     supabase
       .from("profiles")
       .select("id, full_name, disabled")
       .eq("company_id", profile.company_id),
+    getCompanyTimezone(supabase, profile.company_id),
   ]);
 
-  const agentNameById = await buildAgentNameMap(agents ?? []);
-  const timezone = await getCompanyTimezone(supabase, profile.company_id);
-
   const { page, pageSize, totalPages, start, end } = resolvePagination(
-    (tickets ?? []).length,
+    count ?? 0,
     params.page,
     params.pageSize,
   );
-  const pageTickets = (tickets ?? []).slice(start, end);
+
+  const [{ data: pageRows }, agentNameById] = await Promise.all([
+    end > start
+      ? supabase
+          .from("tickets")
+          .select(
+            "id, subject, sender_email, sender_name, assigned_agent_id, archived_at",
+          )
+          .eq("company_id", profile.company_id)
+          .not("archived_at", "is", null)
+          .order("archived_at", { ascending: false })
+          .range(start, end - 1)
+      : Promise.resolve({ data: [] }),
+    buildAgentNameMap(agents ?? []),
+  ]);
+  const pageTickets = pageRows ?? [];
 
   return (
     <div className="space-y-5">
@@ -138,7 +145,7 @@ export default async function ArchivedTicketsPage({
           pageSize={pageSize}
           from={start + 1}
           to={end}
-          total={(tickets ?? []).length}
+          total={count ?? 0}
           buildPageHref={(p) => buildHref({ page: String(p), pageSize: params.pageSize })}
           buildPageSizeHref={(s) => buildHref({ pageSize: String(s), page: "1" })}
         />

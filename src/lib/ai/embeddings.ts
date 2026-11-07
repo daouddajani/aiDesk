@@ -1,3 +1,4 @@
+import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SuggestedAnswer, UsageLogger } from "./types";
 
@@ -21,6 +22,7 @@ export class OpenAIEmbeddings {
 
   async embed(text: string): Promise<number[]> {
     const res = await fetch("https://api.openai.com/v1/embeddings", {
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,

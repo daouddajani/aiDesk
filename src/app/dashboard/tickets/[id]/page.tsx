@@ -1,7 +1,9 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
+import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildAgentNameMap } from "@/lib/agentNames";
 import { getInitials } from "@/lib/initials";
@@ -65,14 +67,57 @@ type Attachment = {
   storage_path: string;
 };
 
-async function signedUrlFor(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  path: string,
-) {
-  const { data } = await supabase.storage
-    .from("attachments")
-    .createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
+async function SuggestedAnswers({
+  companyId,
+  ticketId,
+  text,
+}: {
+  companyId: string;
+  ticketId: string;
+  text: string;
+}) {
+  let suggestedAnswers: SuggestedAnswer[] = [];
+  try {
+    const aiProvider = await getAIProviderForCompany(createAdminClient(), companyId);
+    if (aiProvider) {
+      suggestedAnswers = await aiProvider.suggestAnswer(
+        await createClient(),
+        companyId,
+        text,
+        ticketId,
+      );
+    }
+  } catch {
+    suggestedAnswers = [];
+  }
+
+  if (suggestedAnswers.length === 0) return null;
+  const t = await getTranslations();
+
+  return (
+    <div className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}>
+      <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
+        {t("tickets.suggestedAnswers.title")}
+      </h2>
+      <div className="space-y-3">
+        {suggestedAnswers.map((answer) => (
+          <Link
+            key={answer.ticketId}
+            href={`/dashboard/tickets/${answer.ticketId}`}
+            className="block rounded-xl bg-surface-alt p-3 text-[12.5px] leading-relaxed hover:bg-border/40"
+          >
+            <p className="font-semibold text-ink">{answer.subject}</p>
+            <p className="mt-1 text-[11px] font-bold tracking-wide text-ink-sub uppercase">
+              {t("tickets.suggestedAnswers.solutionLabel")}
+            </p>
+            <p className="line-clamp-2 whitespace-pre-wrap text-ink-sub">
+              {answer.solutionText}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function AttachmentPreview({
@@ -182,19 +227,13 @@ export default async function TicketDetailPage({
   const { id } = await params;
   const t = await getTranslations();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, company_id")
-    .eq("id", user.id)
-    .single();
+  const profile = await getCurrentProfile();
 
   if (
     (profile?.role !== "company_admin" &&
@@ -217,32 +256,13 @@ export default async function TicketDetailPage({
     notFound();
   }
 
-  let suggestedAnswers: SuggestedAnswer[] = [];
-  if (ticket.status !== "closed") {
-    try {
-      const aiProvider = await getAIProviderForCompany(
-        createAdminClient(),
-        profile.company_id,
-      );
-      if (aiProvider) {
-        suggestedAnswers = await aiProvider.suggestAnswer(
-          supabase,
-          profile.company_id,
-          `${ticket.subject}\n\n${ticket.description}`,
-          ticket.id,
-        );
-      }
-    } catch {
-      suggestedAnswers = [];
-    }
-  }
-
   const [
     { data: comments },
     { data: ticketAttachments },
     { data: agents },
     { data: assignmentLog },
     { data: timeEntries },
+    timezone,
   ] = await Promise.all([
     supabase
       .from("ticket_comments")
@@ -268,18 +288,32 @@ export default async function TicketDetailPage({
       .from("ticket_time_entries")
       .select("id, agent_id, started_at, ended_at")
       .eq("ticket_id", id),
+    getCompanyTimezone(supabase, profile.company_id),
   ]);
 
   const commentIds = (comments ?? []).map((c) => c.id);
-  const { data: commentAttachments } = commentIds.length
-    ? await supabase
-        .from("attachments")
-        .select("id, comment_id, filename, mime_type, size, storage_path")
-        .in("comment_id", commentIds)
-    : { data: [] as (Attachment & { comment_id: string })[] };
+  const [{ data: commentAttachments }, agentNameById] = await Promise.all([
+    commentIds.length
+      ? supabase
+          .from("attachments")
+          .select("id, comment_id, filename, mime_type, size, storage_path")
+          .in("comment_id", commentIds)
+      : Promise.resolve({ data: [] as (Attachment & { comment_id: string })[] }),
+    buildAgentNameMap(agents ?? []),
+  ]);
 
-  const agentNameById = await buildAgentNameMap(agents ?? []);
-  const timezone = await getCompanyTimezone(supabase, profile.company_id);
+  // One signing call for every attachment on the page, instead of one
+  // round trip per file.
+  const allPaths = [
+    ...(ticketAttachments ?? []).map((a) => a.storage_path),
+    ...(commentAttachments ?? []).map((a) => a.storage_path),
+  ];
+  const { data: signed } = allPaths.length
+    ? await supabase.storage.from("attachments").createSignedUrls(allPaths, 3600)
+    : { data: [] };
+  const urlByPath = new Map(
+    (signed ?? []).map((s) => [s.path, s.signedUrl ?? null] as const),
+  );
 
   const myRunningEntry = (timeEntries ?? []).find(
     (entry) => entry.agent_id === user.id && !entry.ended_at,
@@ -292,19 +326,17 @@ export default async function TicketDetailPage({
     t("common.unnamed"),
   );
 
-  const ticketAttachmentLinks = await Promise.all(
-    (ticketAttachments ?? []).map(async (a) => ({
-      ...a,
-      url: await signedUrlFor(supabase, a.storage_path),
-    })),
-  );
+  const ticketAttachmentLinks = (ticketAttachments ?? []).map((a) => ({
+    ...a,
+    url: urlByPath.get(a.storage_path) ?? null,
+  }));
 
   const commentAttachmentsByCommentId = new Map<
     string,
     { filename: string; url: string | null; mimeType: string }[]
   >();
   for (const a of commentAttachments ?? []) {
-    const url = await signedUrlFor(supabase, a.storage_path);
+    const url = urlByPath.get(a.storage_path) ?? null;
     const list = commentAttachmentsByCommentId.get(a.comment_id) ?? [];
     list.push({ filename: a.filename, url, mimeType: a.mime_type });
     commentAttachmentsByCommentId.set(a.comment_id, list);
@@ -536,29 +568,16 @@ export default async function TicketDetailPage({
           </MetaRow>
         </div>
 
-        {suggestedAnswers.length > 0 && (
-          <div className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}>
-            <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
-              {t("tickets.suggestedAnswers.title")}
-            </h2>
-            <div className="space-y-3">
-              {suggestedAnswers.map((answer) => (
-                <Link
-                  key={answer.ticketId}
-                  href={`/dashboard/tickets/${answer.ticketId}`}
-                  className="block rounded-xl bg-surface-alt p-3 text-[12.5px] leading-relaxed hover:bg-border/40"
-                >
-                  <p className="font-semibold text-ink">{answer.subject}</p>
-                  <p className="mt-1 text-[11px] font-bold tracking-wide text-ink-sub uppercase">
-                    {t("tickets.suggestedAnswers.solutionLabel")}
-                  </p>
-                  <p className="line-clamp-2 whitespace-pre-wrap text-ink-sub">
-                    {answer.solutionText}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          </div>
+        {ticket.status !== "closed" && (
+          // Streamed in after the rest of the page: the AI lookup (an
+          // embeddings API call) shouldn't hold up the whole ticket view.
+          <Suspense fallback={null}>
+            <SuggestedAnswers
+              companyId={profile.company_id}
+              ticketId={ticket.id}
+              text={`${ticket.subject}\n\n${ticket.description}`}
+            />
+          </Suspense>
         )}
 
         {(assignmentLog ?? []).length > 0 && (

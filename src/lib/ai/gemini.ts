@@ -1,3 +1,4 @@
+import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AIProvider,
@@ -31,6 +32,7 @@ export class GeminiProvider implements AIProvider {
       `https://generativelanguage.googleapis.com/v1beta/models/${CHAT_MODEL}:generateContent?key=${this.apiKey}`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(AI_TIMEOUT_MS),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           system_instruction: {

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { getInitials } from "@/lib/initials";
 import { buildNavItems, roleLabel } from "@/lib/navItems";
 import { AppShell } from "@/components/shell/AppShell";
@@ -16,19 +17,13 @@ export default async function DashboardLayout({
 }) {
   const t = await getTranslations();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, company_id, full_name, disabled")
-    .eq("id", user.id)
-    .single();
+  const profile = await getCurrentProfile();
 
   if (
     !profile?.company_id ||

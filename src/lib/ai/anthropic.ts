@@ -1,3 +1,4 @@
+import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AIProvider,
@@ -27,6 +28,7 @@ export class AnthropicProvider implements AIProvider {
 
   async classify(subject: string, body: string): Promise<ClassifyResult> {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       method: "POST",
       headers: {
         "x-api-key": this.apiKey,

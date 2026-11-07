@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import {
   AddQuestionForm,
   EditQuestionForm,
@@ -14,19 +15,13 @@ import { DEFAULT_SURVEY_EMAIL_BODY, DEFAULT_SURVEY_LINK_TEXT } from "@/lib/surve
 export default async function SurveyBuilderPage() {
   const t = await getTranslations("surveyBuilder");
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, company_id")
-    .eq("id", user.id)
-    .single();
+  const profile = await getCurrentProfile();
 
   if (profile?.role !== "company_admin" || !profile.company_id) {
     redirect("/dashboard");
