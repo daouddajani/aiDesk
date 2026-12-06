@@ -105,20 +105,6 @@ export function TicketCloseCelebration({ companyId }: { companyId: string }) {
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 bottom-10 z-50 flex justify-center motion-reduce:hidden"
     >
-      <style>{`
-        @keyframes aidesk-cone-pop {
-          0% { transform: scale(0.4) rotate(-12deg); opacity: 0; }
-          15% { transform: scale(1.2) rotate(6deg); opacity: 1; }
-          30% { transform: scale(1) rotate(0deg); }
-          80% { opacity: 1; }
-          100% { transform: scale(0.9); opacity: 0; }
-        }
-        @keyframes aidesk-strip-fly {
-          0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
-          55% { transform: translate(var(--dx), var(--dy)) rotate(calc(var(--rot) * 0.6)); opacity: 1; }
-          100% { transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) + 120px)) rotate(var(--rot)); opacity: 0; }
-        }
-      `}</style>
       {bursts.map((burst) => (
         <div key={burst.id} className="absolute bottom-0 h-16 w-12">
           {burst.strips.map((strip, i) => (
