@@ -125,3 +125,10 @@ export const SurveyIcon = () => (
     <line x1="15" y1="9" x2="15.01" y2="9"></line>
   </svg>
 );
+
+export const BadgesIcon = () => (
+  <svg {...common}>
+    <circle cx="12" cy="9" r="6"></circle>
+    <path d="M8.5 13.9 7 22l5-3 5 3-1.5-8.1"></path>
+  </svg>
+);

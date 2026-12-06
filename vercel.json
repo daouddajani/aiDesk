@@ -10,6 +10,10 @@
     {
       "path": "/api/cron/dispatch-reminders",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/award-monthly-badges",
+      "schedule": "0 12 * * *"
     }
   ]
 }

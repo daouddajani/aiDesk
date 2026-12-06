@@ -33,7 +33,9 @@
     "newReply": "New reply",
     "mentioned": "Mentioned you",
     "from": "from",
-    "view": "View ticket"
+    "view": "View ticket",
+    "badgeEarned": "New badge",
+    "viewBadges": "View my badges"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -55,7 +57,8 @@
     "reminders": "Reminders",
     "notifications": "Notifications",
     "tags": "Tags",
-    "survey": "Survey"
+    "survey": "Survey",
+    "badges": "Badges"
   },
   "login": {
     "title": "Sign in",
@@ -402,7 +405,8 @@
       "status": "Status",
       "assignedTo": "Assigned to",
       "received": "Received",
-      "closedDate": "Closed"
+      "closedDate": "Closed",
+      "badges": "Badges"
     },
     "noTeamMembers": "No team members yet.",
     "noTicketsAssigned": "No tickets assigned yet."
@@ -608,7 +612,9 @@
     "surveyEnabledLabel": "Send a satisfaction survey when a ticket is closed",
     "surveyEnabledHint": "The customer gets an email link to a short survey. Build the questions under Survey in the menu. Requires the help desk URL above.",
     "celebrateTicketCloseLabel": "Celebrate every closed ticket",
-    "celebrateTicketCloseHint": "Show a small party-popper animation to everyone in your team whenever any agent closes a ticket."
+    "celebrateTicketCloseHint": "Show a small party-popper animation to everyone in your team whenever any agent closes a ticket.",
+    "badgesEnabledLabel": "Enable agent badges",
+    "badgesEnabledHint": "Create badges for milestones, the month's fastest responder and quickest closer, or monthly awards like Month hero. Agents see their badges on their profile. Manage them under Badges in the menu."
   },
   "profile": {
     "title": "My Profile",
@@ -623,6 +629,11 @@
     "errors": {
       "unauthorized": "Not authorized.",
       "updateFailed": "Could not update your profile. Please try again."
+    },
+    "badges": {
+      "title": "My badges",
+      "empty": "No badges yet. Keep closing tickets!",
+      "earnedOn": "Earned {date}"
     }
   },
   "reminders": {
@@ -667,7 +678,8 @@
       "unauthorized": "Not authorized.",
       "notificationMissing": "Missing notification.",
       "failed": "Could not update notifications. Please try again."
-    }
+    },
+    "badgeEarned": "Badge"
   },
   "tagsPage": {
     "title": "Tags",
@@ -769,6 +781,75 @@
       "answerAll": "Please choose a face for every question.",
       "rateLimited": "Too many attempts. Please wait a minute and try again.",
       "failed": "Something went wrong. Please try again."
+    }
+  },
+  "badgesPage": {
+    "title": "Badges",
+    "description": "Reward your agents with badges. Milestone badges are awarded automatically when an agent reaches a number of closed tickets; Fastest responder and Quickest closer go to last month's best agent on the 1st of every month; monthly badges like Month hero are awarded by you.",
+    "empty": "No badges yet. Create your first one below.",
+    "archive": "Archive",
+    "unknownAgent": "Unknown agent",
+    "table": {
+      "badge": "Badge",
+      "type": "Type",
+      "condition": "Condition",
+      "awarded": "Awarded",
+      "actions": "Actions"
+    },
+    "kinds": {
+      "closed_milestone": "Closed tickets milestone",
+      "fastest_responder": "Fastest responder (monthly)",
+      "quickest_closer": "Quickest closer (monthly)",
+      "manual_monthly": "Monthly, awarded by admin"
+    },
+    "kindHints": {
+      "closed_milestone": "Awarded automatically, once, when an agent's closed tickets reach this number. Agents already past it get it right away.",
+      "fastest_responder": "Every month, goes to the agent with the fastest average time from a ticket arriving to their first reply to the customer, among agents with at least this many tickets that month.",
+      "quickest_closer": "Every month, goes to the agent with the fastest average time from a ticket arriving to it being closed, among agents with at least this many closed tickets that month.",
+      "manual_monthly": "You pick the winner each month, e.g. \"Month hero\". The badge shows the month and year it was awarded for."
+    },
+    "conditions": {
+      "closed_milestone": "{count} closed tickets",
+      "fastest_responder": "Fastest average first reply, min. {count} tickets",
+      "quickest_closer": "Fastest average close, min. {count} tickets",
+      "manual_monthly": "Chosen by admin each month"
+    },
+    "create": {
+      "title": "Create a badge",
+      "name": "Name",
+      "kind": "Type",
+      "description": "Description (optional)",
+      "closedCount": "Closed tickets needed",
+      "minTickets": "Minimum tickets in the month",
+      "emoji": "Emoji",
+      "color": "Color",
+      "submit": "Create badge"
+    },
+    "award": {
+      "title": "Monthly awards",
+      "badge": "Badge",
+      "month": "Month",
+      "agent": "Agent",
+      "submit": "Award",
+      "remove": "Remove",
+      "recent": "Recent monthly awards",
+      "noRecent": "No monthly awards yet.",
+      "noManualBadges": "Create a badge of type \"Monthly, awarded by admin\" (e.g. Month hero) to award it here."
+    },
+    "errors": {
+      "unauthorized": "You are not allowed to manage badges.",
+      "nameRequired": "Enter a badge name.",
+      "nameTooLong": "The name is too long (max 60 characters).",
+      "descriptionTooLong": "The description is too long (max 200 characters).",
+      "emojiRequired": "Pick an emoji.",
+      "invalidColor": "Pick a color.",
+      "invalidKind": "Pick a badge type.",
+      "invalidThreshold": "Enter a whole number of 1 or more.",
+      "failed": "Something went wrong. Please try again.",
+      "badgeMissing": "That badge no longer exists.",
+      "agentMissing": "Pick an agent from your team.",
+      "invalidMonth": "Pick a month.",
+      "monthTaken": "This badge has already been awarded for that month. Remove that award first to change the winner."
     }
   }
 }

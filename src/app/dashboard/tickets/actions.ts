@@ -12,6 +12,7 @@ import { getCompanyTimezone } from "@/lib/companyTimezone";
 import { localDateStringToUtcISO } from "@/lib/timezone";
 import { attachmentStorageKey } from "@/lib/ticketIngestion";
 import { sendSurveyInvitation } from "@/lib/survey";
+import { awardMilestoneBadges } from "@/lib/badges";
 
 async function requireCompanyMember() {
   const supabase = await createClient();
@@ -524,7 +525,7 @@ export async function closeTicket(_prevState: unknown, formData: FormData) {
 
   const { data: ticket } = await ctx.supabase
     .from("tickets")
-    .select("company_id, subject, description")
+    .select("company_id, subject, description, assigned_agent_id")
     .eq("id", ticketId)
     .single();
 
@@ -569,6 +570,19 @@ export async function closeTicket(_prevState: unknown, formData: FormData) {
     await sendSurveyInvitation(createAdminClient(), ticketId);
   } catch (err) {
     console.error(`survey invitation failed for ${ticketId}:`, err);
+  }
+
+  // Closed-ticket milestone badges for the assignee — best effort too.
+  if (ticket?.assigned_agent_id) {
+    try {
+      await awardMilestoneBadges(
+        createAdminClient(),
+        ticket.company_id,
+        ticket.assigned_agent_id,
+      );
+    } catch (err) {
+      console.error(`milestone badge award failed for ${ticketId}:`, err);
+    }
   }
 
   revalidatePath(`/dashboard/tickets/${ticketId}`);

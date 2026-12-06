@@ -49,7 +49,9 @@ export default async function DashboardLayout({
       .is("read_at", null),
     supabase
       .from("companies")
-      .select("logo_url, theme_config, survey_enabled, celebrate_ticket_close")
+      .select(
+        "logo_url, theme_config, survey_enabled, celebrate_ticket_close, badges_enabled",
+      )
       .eq("id", profile.company_id)
       .single(),
   ]);
@@ -70,6 +72,7 @@ export default async function DashboardLayout({
       navItems={buildNavItems(profile.role, t, {
         unreadNotifications: unreadNotifications ?? 0,
         surveyEnabled: company?.survey_enabled ?? false,
+        badgesEnabled: company?.badges_enabled ?? false,
       })}
       user={{
         id: user.id,

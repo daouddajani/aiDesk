@@ -16,6 +16,7 @@ import {
   CompaniesIcon,
   TagsIcon,
   SurveyIcon,
+  BadgesIcon,
 } from "@/components/shell/icons";
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
@@ -23,7 +24,11 @@ type Translator = Awaited<ReturnType<typeof getTranslations>>;
 export function buildNavItems(
   role: "super_admin" | "company_admin" | "company_agent" | "supervisor",
   t: Translator,
-  options?: { unreadNotifications?: number; surveyEnabled?: boolean },
+  options?: {
+    unreadNotifications?: number;
+    surveyEnabled?: boolean;
+    badgesEnabled?: boolean;
+  },
 ): ShellNavItem[] {
   if (role === "super_admin") {
     return [
@@ -73,6 +78,15 @@ export function buildNavItems(
                   href: "/dashboard/survey",
                   label: t("nav.survey"),
                   icon: <SurveyIcon />,
+                },
+              ]
+            : []),
+          ...(options?.badgesEnabled
+            ? [
+                {
+                  href: "/dashboard/badges",
+                  label: t("nav.badges"),
+                  icon: <BadgesIcon />,
                 },
               ]
             : []),

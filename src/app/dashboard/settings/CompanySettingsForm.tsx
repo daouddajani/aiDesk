@@ -16,6 +16,7 @@ type Company = {
   helpdesk_url: string | null;
   survey_enabled: boolean;
   celebrate_ticket_close: boolean;
+  badges_enabled: boolean;
 };
 
 type AgentOption = {
@@ -171,6 +172,19 @@ export function CompanySettingsForm({
         <p className="text-xs font-semibold text-ink-sub">
           {t("celebrateTicketCloseHint")}
         </p>
+      </div>
+
+      <div className="space-y-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="badgesEnabled"
+            defaultChecked={company.badges_enabled}
+            className="h-4 w-4 rounded border-border"
+          />
+          {t("badgesEnabledLabel")}
+        </label>
+        <p className="text-xs font-semibold text-ink-sub">{t("badgesEnabledHint")}</p>
       </div>
 
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}

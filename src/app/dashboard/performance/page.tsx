@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { buildAgentNameMap } from "@/lib/agentNames";
@@ -12,6 +12,8 @@ import { resolvePagination } from "@/lib/pagination";
 import { TicketPagination } from "@/components/TicketPagination";
 import { DateRangeFilter, buildHref } from "@/components/DateRangeFilter";
 import { STATUS_BADGE_CLASSES } from "@/lib/companyTheme";
+import { formatBadgeMonth } from "@/lib/badges";
+import { BadgeChip } from "@/components/BadgeChip";
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -334,6 +336,43 @@ export default async function PerformancePage({
     );
   }
 
+  // Badges column (admin/supervisor view only; RLS lets both read every
+  // award in the company). Skipped entirely when the feature is off.
+  const { data: badgeCompany } = await supabase
+    .from("companies")
+    .select("badges_enabled")
+    .eq("id", profile.company_id)
+    .single();
+  const showBadges = badgeCompany?.badges_enabled === true;
+  const [{ data: companyAwards }, { data: companyBadges }] = showBadges
+    ? await Promise.all([
+        supabase
+          .from("agent_badges")
+          .select("id, badge_id, agent_id, period_month, awarded_at")
+          .eq("company_id", profile.company_id)
+          .order("awarded_at", { ascending: false }),
+        supabase
+          .from("badges")
+          .select("id, name, emoji, color")
+          .eq("company_id", profile.company_id),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const locale = await getLocale();
+  const badgeById = new Map((companyBadges ?? []).map((b) => [b.id, b]));
+  type AwardRow = {
+    id: string;
+    badge_id: string;
+    agent_id: string;
+    period_month: string | null;
+    awarded_at: string;
+  };
+  const awardsByAgent = new Map<string, AwardRow[]>();
+  for (const award of (companyAwards ?? []) as AwardRow[]) {
+    const list = awardsByAgent.get(award.agent_id) ?? [];
+    list.push(award);
+    awardsByAgent.set(award.agent_id, list);
+  }
+
   const ticketsByAgent = new Map<string, TicketRow[]>();
   for (const ticket of (tickets ?? []) as TicketRow[]) {
     if (!ticket.assigned_agent_id || !inDateRange(ticket)) continue;
@@ -375,6 +414,11 @@ export default async function PerformancePage({
                 <th className="px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase">
                   {t("performance.table.avgResolution")}
                 </th>
+                {showBadges && (
+                  <th className="px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase">
+                    {t("performance.table.badges")}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -403,12 +447,39 @@ export default async function PerformancePage({
                         ? formatDuration(avgResolution)
                         : "—"}
                     </td>
+                    {showBadges && (
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {(awardsByAgent.get(agent.id) ?? []).map((award) => {
+                            const badge = badgeById.get(award.badge_id);
+                            if (!badge) return null;
+                            return (
+                              <BadgeChip
+                                key={award.id}
+                                compact
+                                emoji={badge.emoji}
+                                color={badge.color}
+                                name={badge.name}
+                                subLine={
+                                  award.period_month
+                                    ? formatBadgeMonth(award.period_month, locale)
+                                    : undefined
+                                }
+                              />
+                            );
+                          })}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
               {(agents ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-ink-sub">
+                  <td
+                    colSpan={showBadges ? 6 : 5}
+                    className="px-4 py-8 text-center text-ink-sub"
+                  >
                     {t("performance.noTeamMembers")}
                   </td>
                 </tr>

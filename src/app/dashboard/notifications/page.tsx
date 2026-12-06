@@ -72,7 +72,7 @@ export default async function NotificationsPage({
       ? await supabase
           .from("ticket_notifications")
           .select(
-            "id, ticket_id, ticket_subject, is_internal, is_mention, author_label, comment_preview, read_at, created_at",
+            "id, ticket_id, badge_award_id, ticket_subject, is_internal, is_mention, author_label, comment_preview, read_at, created_at",
           )
           .eq("agent_id", user.id)
           .order("created_at", { ascending: false })
@@ -128,14 +128,20 @@ export default async function NotificationsPage({
                   >
                     <td className="px-4 py-3.5">
                       <Link
-                        href={`/dashboard/tickets/${notification.ticket_id}`}
+                        href={
+                          notification.ticket_id
+                            ? `/dashboard/tickets/${notification.ticket_id}`
+                            : "/profile"
+                        }
                         className={`hover:text-link-hover ${unread ? "font-bold text-ink" : "font-medium text-ink"}`}
                       >
                         {notification.ticket_subject}
                       </Link>
                     </td>
                     <td className="px-4 py-3.5 text-ink-sub">
-                      {notification.is_mention
+                      {notification.badge_award_id
+                        ? t("notificationsPage.badgeEarned")
+                        : notification.is_mention
                         ? t("notificationsPage.mentionBadge")
                         : notification.is_internal
                           ? t("notificationsPage.internalBadge")

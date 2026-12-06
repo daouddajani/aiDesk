@@ -40,7 +40,7 @@ export default async function CompanySettingsPage() {
       supabase
         .from("companies")
         .select(
-          "name, timezone, default_agent_id, blocked_sender_emails, company_ai_config, ai_secret_id, ai_embeddings_secret_id, new_ticket_notification_enabled, new_ticket_notification_email, helpdesk_url, working_hours_config, survey_enabled, celebrate_ticket_close",
+          "name, timezone, default_agent_id, blocked_sender_emails, company_ai_config, ai_secret_id, ai_embeddings_secret_id, new_ticket_notification_enabled, new_ticket_notification_email, helpdesk_url, working_hours_config, survey_enabled, celebrate_ticket_close, badges_enabled",
         )
         .eq("id", profile.company_id)
         .single(),

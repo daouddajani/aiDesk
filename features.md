@@ -41,6 +41,7 @@ Customers never need an account, a portal or a password. Everything works by ema
 - **Live notifications** pop up the moment a new ticket arrives, and when someone replies or adds a note to one of your tickets.
 - **A notification inbox** keeps every update with a preview, plus mark-as-read and mark-all-as-read, split into pages so it stays fast no matter how much history builds up.
 - **Celebrate every win** — if your company switches it on, a little party popper bursts on everyone's screen whenever any agent closes a ticket.
+- **Agent badges** — reward your team with badges you design: milestones like 100, 300 or 1,000 closed tickets are awarded automatically, the month's fastest responder and quickest closer are crowned on the 1st of every month, and you can hand out monthly honors like "Month hero" yourself. Agents get notified and see their badges on their profile, with the month and year for monthly awards; managers see everyone's badges on the performance page.
 - **Personal reminders:** set a date, time and note on any ticket, and get an email when it's due.
 - **Time tracking:** a start/stop timer on every ticket, with a per-agent breakdown of time spent. Starting a timer on another ticket stops the previous one automatically.
 - **Smart ticket lists:** switch between all tickets and only yours, filter by status (with live counts) and by date range, and optionally auto-refresh.

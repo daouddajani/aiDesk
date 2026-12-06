@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 
 type Toast = {
   id: string;
-  ticketId: string;
+  // null for badge notifications, which link to the profile instead.
+  ticketId: string | null;
   ticketSubject: string;
   isInternal: boolean;
   isMention: boolean;
@@ -47,7 +48,7 @@ export function TicketUpdateNotifications({ userId }: { userId: string }) {
           (payload) => {
             const notification = payload.new as {
               id: string;
-              ticket_id: string;
+              ticket_id: string | null;
               ticket_subject: string;
               is_internal: boolean;
               is_mention: boolean;
@@ -92,6 +93,8 @@ export function TicketUpdateNotifications({ userId }: { userId: string }) {
           newInternalCommentLabel={t("newInternalComment")}
           newReplyLabel={t("newReply")}
           mentionedLabel={t("mentioned")}
+          badgeEarnedLabel={t("badgeEarned")}
+          viewBadgesLabel={t("viewBadges")}
           fromLabel={t("from")}
           viewLabel={t("view")}
         />
@@ -106,6 +109,8 @@ function UpdateToast({
   newInternalCommentLabel,
   newReplyLabel,
   mentionedLabel,
+  badgeEarnedLabel,
+  viewBadgesLabel,
   fromLabel,
   viewLabel,
 }: {
@@ -114,6 +119,8 @@ function UpdateToast({
   newInternalCommentLabel: string;
   newReplyLabel: string;
   mentionedLabel: string;
+  badgeEarnedLabel: string;
+  viewBadgesLabel: string;
   fromLabel: string;
   viewLabel: string;
 }) {
@@ -128,7 +135,9 @@ function UpdateToast({
       <span className="mt-0.5 inline-flex h-2 w-2 shrink-0 rounded-full bg-info" />
       <div className="min-w-0 flex-1">
         <div className="text-[11.5px] font-bold tracking-wide text-info uppercase">
-          {toast.isMention
+          {!toast.ticketId
+            ? badgeEarnedLabel
+            : toast.isMention
             ? mentionedLabel
             : toast.isInternal
               ? newInternalCommentLabel
@@ -137,18 +146,20 @@ function UpdateToast({
         <div className="mt-0.5 truncate text-[13.5px] font-semibold text-ink">
           {toast.ticketSubject}
         </div>
-        <div className="truncate text-xs text-ink-sub">
-          {fromLabel} {toast.authorLabel}
-        </div>
+        {toast.ticketId && (
+          <div className="truncate text-xs text-ink-sub">
+            {fromLabel} {toast.authorLabel}
+          </div>
+        )}
         <div className="mt-0.5 line-clamp-2 text-xs text-ink-sub">
           {toast.commentPreview}
         </div>
         <Link
-          href={`/dashboard/tickets/${toast.ticketId}`}
+          href={toast.ticketId ? `/dashboard/tickets/${toast.ticketId}` : "/profile"}
           onClick={onDismiss}
           className="mt-1.5 inline-block text-xs font-bold text-primary hover:underline"
         >
-          {viewLabel}
+          {toast.ticketId ? viewLabel : viewBadgesLabel}
         </Link>
       </div>
       <button
