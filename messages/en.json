@@ -606,7 +606,9 @@
       }
     },
     "surveyEnabledLabel": "Send a satisfaction survey when a ticket is closed",
-    "surveyEnabledHint": "The customer gets an email link to a short survey. Build the questions under Survey in the menu. Requires the help desk URL above."
+    "surveyEnabledHint": "The customer gets an email link to a short survey. Build the questions under Survey in the menu. Requires the help desk URL above.",
+    "celebrateTicketCloseLabel": "Celebrate every closed ticket",
+    "celebrateTicketCloseHint": "Show a small party-popper animation to everyone in your team whenever any agent closes a ticket."
   },
   "profile": {
     "title": "My Profile",

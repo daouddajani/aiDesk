@@ -15,6 +15,7 @@ type Company = {
   new_ticket_notification_email: string | null;
   helpdesk_url: string | null;
   survey_enabled: boolean;
+  celebrate_ticket_close: boolean;
 };
 
 type AgentOption = {
@@ -155,6 +156,21 @@ export function CompanySettingsForm({
           {t("surveyEnabledLabel")}
         </label>
         <p className="text-xs font-semibold text-ink-sub">{t("surveyEnabledHint")}</p>
+      </div>
+
+      <div className="space-y-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="celebrateTicketClose"
+            defaultChecked={company.celebrate_ticket_close}
+            className="h-4 w-4 rounded border-border"
+          />
+          {t("celebrateTicketCloseLabel")}
+        </label>
+        <p className="text-xs font-semibold text-ink-sub">
+          {t("celebrateTicketCloseHint")}
+        </p>
       </div>
 
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}

@@ -49,7 +49,7 @@ export default async function DashboardLayout({
       .is("read_at", null),
     supabase
       .from("companies")
-      .select("logo_url, theme_config, survey_enabled")
+      .select("logo_url, theme_config, survey_enabled, celebrate_ticket_close")
       .eq("id", profile.company_id)
       .single(),
   ]);
@@ -80,6 +80,7 @@ export default async function DashboardLayout({
       companyId={profile.company_id}
       logoUrl={company?.logo_url ?? null}
       themeColors={themeColors}
+      celebrateTicketClose={company?.celebrate_ticket_close ?? false}
     >
       {children}
     </AppShell>

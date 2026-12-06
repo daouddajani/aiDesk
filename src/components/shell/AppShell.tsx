@@ -14,6 +14,7 @@ import { MobileNav } from "./MobileNav";
 import { SidebarNav, type ShellNavItem } from "./SidebarNav";
 import { TicketNotifications } from "./TicketNotifications";
 import { TicketUpdateNotifications } from "./TicketUpdateNotifications";
+import { TicketCloseCelebration } from "./TicketCloseCelebration";
 import {
   SidebarCollapseProvider,
   CollapsibleSidebar,
@@ -28,6 +29,7 @@ export async function AppShell({
   companyId,
   logoUrl,
   themeColors,
+  celebrateTicketClose,
   children,
 }: {
   navItems: ShellNavItem[];
@@ -44,6 +46,9 @@ export async function AppShell({
     linkHoverColor: string;
     cardColors: Record<CardColorKey, string>;
   } | null;
+  // Per-company opt-in (companies.celebrate_ticket_close), passed only from
+  // the /dashboard layout.
+  celebrateTicketClose?: boolean;
   children: React.ReactNode;
 }) {
   const t = await getTranslations("common");
@@ -102,6 +107,9 @@ export async function AppShell({
       >
         {companyId && <TicketNotifications companyId={companyId} />}
         {companyId && <TicketUpdateNotifications userId={user.id} />}
+        {companyId && celebrateTicketClose && (
+          <TicketCloseCelebration companyId={companyId} />
+        )}
         <MobileNav brandLabel="AiDesk">
           {brand}
           <SidebarNav items={navItems} />

@@ -67,6 +67,7 @@ export async function updateCompanySettings(
     String(formData.get("helpdeskUrl") ?? ""),
   );
   const surveyEnabled = formData.get("surveyEnabled") === "on";
+  const celebrateTicketClose = formData.get("celebrateTicketClose") === "on";
 
   if (!name) {
     return { error: t("nameRequired") };
@@ -99,6 +100,7 @@ export async function updateCompanySettings(
       new_ticket_notification_email: newTicketNotificationEmail || null,
       helpdesk_url: helpdeskUrl || null,
       survey_enabled: surveyEnabled,
+      celebrate_ticket_close: celebrateTicketClose,
     })
     .eq("id", profile.company_id);
 
@@ -107,7 +109,8 @@ export async function updateCompanySettings(
   }
 
   revalidatePath("/dashboard/settings");
-  // The Survey nav item appears/disappears with this toggle.
+  // The Survey nav item and the close celebration are both rendered by the
+  // dashboard layout, so it must re-render for these toggles to apply.
   revalidatePath("/dashboard", "layout");
   return { success: true };
 }
