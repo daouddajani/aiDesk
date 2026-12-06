@@ -5,10 +5,25 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { formatDateTime } from "@/lib/formatDate";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
+import { resolvePagination } from "@/lib/pagination";
+import { TicketPagination } from "@/components/TicketPagination";
 import { MarkNotificationReadButton } from "./MarkNotificationReadButton";
 import { MarkAllReadButton } from "./MarkAllReadButton";
 
-export default async function NotificationsPage() {
+function buildHref(params: { page?: string; pageSize?: string }) {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", params.page);
+  if (params.pageSize) query.set("pageSize", params.pageSize);
+  const qs = query.toString();
+  return qs ? `/dashboard/notifications?${qs}` : "/dashboard/notifications";
+}
+
+export default async function NotificationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; pageSize?: string }>;
+}) {
+  const params = await searchParams;
   const t = await getTranslations();
   const supabase = await createClient();
   const user = await getCurrentUser();
@@ -28,18 +43,44 @@ export default async function NotificationsPage() {
     redirect("/login");
   }
 
-  const timezone = await getCompanyTimezone(supabase, profile.company_id);
+  // Notifications are never pruned, so count them and fetch only the current
+  // page. "Mark all as read" needs to know about unread rows on any page, not
+  // just this one, hence the separate single-row unread probe.
+  const [{ count }, { data: unreadProbe }, timezone] = await Promise.all([
+    supabase
+      .from("ticket_notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("agent_id", user.id),
+    supabase
+      .from("ticket_notifications")
+      .select("id")
+      .eq("agent_id", user.id)
+      .is("read_at", null)
+      .limit(1),
+    getCompanyTimezone(supabase, profile.company_id),
+  ]);
 
-  const { data: notifications } = await supabase
-    .from("ticket_notifications")
-    .select(
-      "id, ticket_id, ticket_subject, is_internal, is_mention, author_label, comment_preview, read_at, created_at",
-    )
-    .eq("agent_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const total = count ?? 0;
+  const { page, pageSize, totalPages, start, end } = resolvePagination(
+    total,
+    params.page,
+    params.pageSize,
+  );
 
-  const hasUnread = (notifications ?? []).some((n) => !n.read_at);
+  const { data: pageRows } =
+    end > start
+      ? await supabase
+          .from("ticket_notifications")
+          .select(
+            "id, ticket_id, ticket_subject, is_internal, is_mention, author_label, comment_preview, read_at, created_at",
+          )
+          .eq("agent_id", user.id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(start, end - 1)
+      : { data: [] };
+  const notifications = pageRows ?? [];
+  const hasUnread = (unreadProbe ?? []).length > 0;
 
   return (
     <div className="space-y-5">
@@ -76,7 +117,7 @@ export default async function NotificationsPage() {
               </tr>
             </thead>
             <tbody>
-              {(notifications ?? []).map((notification) => {
+              {notifications.map((notification) => {
                 const unread = !notification.read_at;
                 return (
                   <tr
@@ -119,7 +160,7 @@ export default async function NotificationsPage() {
                   </tr>
                 );
               })}
-              {(notifications ?? []).length === 0 && (
+              {notifications.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-ink-sub">
                     {t("notificationsPage.empty")}
@@ -129,6 +170,19 @@ export default async function NotificationsPage() {
             </tbody>
           </table>
         </div>
+        <TicketPagination
+          t={t}
+          page={page}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          from={start + 1}
+          to={end}
+          total={total}
+          buildPageHref={(p) =>
+            buildHref({ page: String(p), pageSize: params.pageSize })
+          }
+          buildPageSizeHref={(s) => buildHref({ pageSize: String(s), page: "1" })}
+        />
       </div>
     </div>
   );
