@@ -91,7 +91,7 @@ export default async function SurveyResultsPage({
 
   // Scoped to surveys *sent* in the period, so the response rate compares
   // like with like.
-  const [{ data: sent }, { data: questions }, { data: agents }] = await Promise.all([
+  const [{ data: sentRows }, { data: questions }, { data: agents }] = await Promise.all([
     supabase
       .from("survey_responses")
       .select("id, ticket_id, agent_id, submitted_at, comment")
@@ -112,7 +112,23 @@ export default async function SurveyResultsPage({
       .eq("company_id", profile.company_id),
   ]);
 
-  const submitted = (sent ?? []).filter((r) => r.submitted_at);
+  // Archived tickets are left out of every calculation, so drop surveys whose
+  // ticket has since been archived before computing anything below.
+  const archivedChunks = await Promise.all(
+    chunk([...new Set((sentRows ?? []).map((r) => r.ticket_id))]).map((ids) =>
+      supabase
+        .from("tickets")
+        .select("id")
+        .in("id", ids)
+        .not("archived_at", "is", null),
+    ),
+  );
+  const archivedTicketIds = new Set(
+    archivedChunks.flatMap((c) => (c.data ?? []).map((tk) => tk.id)),
+  );
+  const sent = (sentRows ?? []).filter((r) => !archivedTicketIds.has(r.ticket_id));
+
+  const submitted = sent.filter((r) => r.submitted_at);
 
   const answerChunks = await Promise.all(
     chunk(submitted.map((r) => r.id)).map((ids) =>
@@ -132,7 +148,7 @@ export default async function SurveyResultsPage({
 
   // KPIs
   const allRatings = answers.map((a) => a.rating);
-  const responseRate = sent?.length
+  const responseRate = sent.length
     ? Math.round((submitted.length / sent.length) * 100)
     : null;
 
@@ -195,7 +211,7 @@ export default async function SurveyResultsPage({
   const subjectByTicket = new Map((pageTickets ?? []).map((tk) => [tk.id, tk.subject]));
 
   const kpis = [
-    { label: t("kpi.sent"), value: String(sent?.length ?? 0) },
+    { label: t("kpi.sent"), value: String(sent.length) },
     { label: t("kpi.responses"), value: String(submitted.length) },
     { label: t("kpi.responseRate"), value: responseRate === null ? "—" : `${responseRate}%` },
     { label: t("kpi.average"), node: <Score value={average(allRatings)} /> },
