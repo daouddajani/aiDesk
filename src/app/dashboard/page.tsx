@@ -7,6 +7,7 @@ import { buildAgentNameMap } from "@/lib/agentNames";
 import { formatDateTime } from "@/lib/formatDate";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
 import { STATUS_BADGE_CLASSES } from "@/lib/companyTheme";
+import { countRows } from "@/lib/supabaseRows";
 
 function KpiCard({
   label,
@@ -51,13 +52,24 @@ export default async function DashboardHomePage() {
     redirect("/login");
   }
 
-  const [{ data: tickets }, { data: recentTickets }, { data: agents }] =
+  const companyId = profile.company_id;
+  // Counted in the database: Supabase returns at most 1000 rows per request,
+  // so counting downloaded rows would stop at 1000.
+  const countTickets = (status?: string) => {
+    let query = supabase
+      .from("tickets")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .is("archived_at", null);
+    if (status) query = query.eq("status", status);
+    return countRows(query);
+  };
+
+  const [statusCounts, { data: recentTickets }, { data: agents }] =
     await Promise.all([
-      supabase
-        .from("tickets")
-        .select("status")
-        .eq("company_id", profile.company_id)
-        .is("archived_at", null),
+      Promise.all(
+        [undefined, "new", "pending", "on_process", "closed"].map(countTickets),
+      ),
       supabase
         .from("tickets")
         .select(
@@ -76,15 +88,15 @@ export default async function DashboardHomePage() {
   const agentNameById = await buildAgentNameMap(agents ?? []);
   const timezone = await getCompanyTimezone(supabase, profile.company_id);
 
-  const counts = { total: 0, open: 0, new: 0, pending: 0, on_process: 0, closed: 0 };
-  for (const ticket of tickets ?? []) {
-    counts.total += 1;
-    if (ticket.status === "new") counts.new += 1;
-    if (ticket.status === "pending") counts.pending += 1;
-    if (ticket.status === "on_process") counts.on_process += 1;
-    if (ticket.status === "closed") counts.closed += 1;
-    else counts.open += 1;
-  }
+  const [total, newCount, pending, onProcess, closed] = statusCounts;
+  const counts = {
+    total,
+    open: total - closed,
+    new: newCount,
+    pending,
+    on_process: onProcess,
+    closed,
+  };
 
   const displayName = (profile.full_name ?? user.email ?? "").split(" ")[0];
 

@@ -7,7 +7,8 @@ import { buildAgentNameMap } from "@/lib/agentNames";
 import { formatDuration } from "@/lib/duration";
 import { formatDate } from "@/lib/formatDate";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
-import { toLocalDateString } from "@/lib/timezone";
+import { localDateStringToUtcISO } from "@/lib/timezone";
+import { fetchAllRows } from "@/lib/supabaseRows";
 import { resolvePagination } from "@/lib/pagination";
 import { TicketPagination } from "@/components/TicketPagination";
 import { DateRangeFilter, buildHref } from "@/components/DateRangeFilter";
@@ -25,26 +26,6 @@ type TicketRow = {
   received_at: string;
   closed_at: string | null;
 };
-
-// The "relevant date" for a ticket depends on its state: a closed ticket is
-// dated by when it closed, everything else by when it came in.
-function relevantDate(ticket: TicketRow) {
-  return ticket.status === "closed" && ticket.closed_at
-    ? ticket.closed_at
-    : ticket.received_at;
-}
-
-function withinRange(
-  dateStr: string,
-  timeZone: string,
-  from?: string,
-  to?: string,
-) {
-  const date = toLocalDateString(dateStr, timeZone);
-  if (from && date < from) return false;
-  if (to && date > to) return false;
-  return true;
-}
 
 // Average of (closed_at - received_at) over closed tickets that have both
 // dates — null (rendered as "—") when there's nothing closed yet.
@@ -194,28 +175,44 @@ export default async function PerformancePage({
     redirect("/login");
   }
 
-  const [{ data: tickets }, { data: agents }] = await Promise.all([
-    supabase
+  const companyId = profile.company_id;
+  const isAgentView = profile.role === "company_agent";
+  const timezone = await getCompanyTimezone(supabase, companyId);
+
+  // Same rule as the Tickets screen: tickets *received* in the chosen range
+  // (no range = all time), filtered in the database and paged past
+  // Supabase's 1000-row response cap so every ticket is counted.
+  const ticketsPage = (rangeFrom: number, rangeTo: number) => {
+    let query = supabase
       .from("tickets")
       .select("id, subject, status, assigned_agent_id, received_at, closed_at")
-      .eq("company_id", profile.company_id)
-      .is("archived_at", null),
+      .eq("company_id", companyId)
+      .is("archived_at", null);
+    if (params.from) {
+      query = query.gte("received_at", localDateStringToUtcISO(params.from, timezone));
+    }
+    if (params.to) {
+      query = query.lte(
+        "received_at",
+        localDateStringToUtcISO(params.to, timezone, 23, 59, 59, 999),
+      );
+    }
+    if (isAgentView) query = query.eq("assigned_agent_id", user.id);
+    return query.order("id").range(rangeFrom, rangeTo);
+  };
+
+  const [tickets, { data: agents }] = await Promise.all([
+    fetchAllRows<TicketRow>(ticketsPage),
     supabase
       .from("profiles")
       .select("id, full_name, disabled")
-      .eq("company_id", profile.company_id),
+      .eq("company_id", companyId),
   ]);
 
   const agentNameById = await buildAgentNameMap(agents ?? []);
-  const timezone = await getCompanyTimezone(supabase, profile.company_id);
 
-  const inDateRange = (t: TicketRow) =>
-    withinRange(relevantDate(t), timezone, params.from, params.to);
-
-  if (profile.role === "company_agent") {
-    const mine = (tickets ?? [])
-      .filter((t) => t.assigned_agent_id === user.id)
-      .filter(inDateRange);
+  if (isAgentView) {
+    const mine = tickets;
     const closed = mine.filter((t) => t.status === "closed").length;
     const open = mine.length - closed;
     const avgResolution = averageResolutionSeconds(mine);
@@ -374,8 +371,8 @@ export default async function PerformancePage({
   }
 
   const ticketsByAgent = new Map<string, TicketRow[]>();
-  for (const ticket of (tickets ?? []) as TicketRow[]) {
-    if (!ticket.assigned_agent_id || !inDateRange(ticket)) continue;
+  for (const ticket of tickets) {
+    if (!ticket.assigned_agent_id) continue;
     const list = ticketsByAgent.get(ticket.assigned_agent_id) ?? [];
     list.push(ticket);
     ticketsByAgent.set(ticket.assigned_agent_id, list);
@@ -508,8 +505,7 @@ function TicketTable({
   pagination?: React.ReactNode;
 }) {
   const sorted = [...tickets].sort(
-    (a, b) =>
-      new Date(relevantDate(b)).getTime() - new Date(relevantDate(a)).getTime(),
+    (a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime(),
   );
 
   return (

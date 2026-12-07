@@ -6,8 +6,10 @@ import { getCompanyTimezone } from "@/lib/companyTimezone";
 import {
   toLocalDateString,
   daysAgoLocalDateString,
+  localDateStringToUtcISO,
   todayLocalDateString,
 } from "@/lib/timezone";
+import { fetchAllRows } from "@/lib/supabaseRows";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import {
   TicketsPerDayChart,
@@ -43,11 +45,6 @@ function timeEntrySeconds(entry: TimeEntryRow): number {
 }
 
 const STATUS_VALUES = ["new", "pending", "on_process", "closed"] as const;
-
-function withinRange(dateStr: string, timeZone: string, from: string, to: string) {
-  const date = toLocalDateString(dateStr, timeZone);
-  return date >= from && date <= to;
-}
 
 function eachDateInRange(from: string, to: string): string[] {
   const [y, m, d] = from.split("-").map(Number);
@@ -152,24 +149,35 @@ export default async function ReportsPage({
   const from = params.from || daysAgoLocalDateString(timezone, 15);
   const to = params.to || todayLocalDateString(timezone);
 
-  const { data: tickets } = await supabase
-    .from("tickets")
-    .select("id, status, sender_email, sender_name, category, received_at")
-    .eq("company_id", profile.company_id)
-    .is("archived_at", null);
+  // Range filtered in the database and paged past Supabase's 1000-row
+  // response cap, so totals are complete for any period.
+  const companyId = profile.company_id;
+  const rangeFrom = localDateStringToUtcISO(from, timezone);
+  const rangeTo = localDateStringToUtcISO(to, timezone, 23, 59, 59, 999);
 
-  const { data: timeEntries } = await supabase
-    .from("ticket_time_entries")
-    .select("agent_id, started_at, ended_at")
-    .eq("company_id", profile.company_id);
-
-  const filtered = ((tickets ?? []) as TicketRow[]).filter((ticket) =>
-    withinRange(ticket.received_at, timezone, from, to),
-  );
-
-  const filteredTimeEntries = ((timeEntries ?? []) as TimeEntryRow[]).filter((entry) =>
-    withinRange(entry.started_at, timezone, from, to),
-  );
+  const [filtered, filteredTimeEntries] = await Promise.all([
+    fetchAllRows<TicketRow>((start, end) =>
+      supabase
+        .from("tickets")
+        .select("id, status, sender_email, sender_name, category, received_at")
+        .eq("company_id", companyId)
+        .is("archived_at", null)
+        .gte("received_at", rangeFrom)
+        .lte("received_at", rangeTo)
+        .order("id")
+        .range(start, end),
+    ),
+    fetchAllRows<TimeEntryRow>((start, end) =>
+      supabase
+        .from("ticket_time_entries")
+        .select("id, agent_id, started_at, ended_at")
+        .eq("company_id", companyId)
+        .gte("started_at", rangeFrom)
+        .lte("started_at", rangeTo)
+        .order("id")
+        .range(start, end),
+    ),
+  ]);
 
   // 1. Tickets opened per day, zero-filled so the line doesn't skip days.
   const perDayCounts = new Map<string, number>();

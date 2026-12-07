@@ -13,6 +13,7 @@ import {
   todayLocalDateString,
 } from "@/lib/timezone";
 import { resolvePagination } from "@/lib/pagination";
+import { countRows } from "@/lib/supabaseRows";
 import { TicketPagination } from "@/components/TicketPagination";
 import { TicketsRefreshButton } from "@/components/TicketsRefreshButton";
 import { TicketsAutoRefresh } from "@/components/TicketsAutoRefresh";
@@ -104,58 +105,93 @@ export default async function TicketsListPage({
   const from = params.from || daysAgoLocalDateString(timezone, 15);
   const to = params.to || todayLocalDateString(timezone);
 
-  let query = supabase
-    .from("tickets")
-    .select(
-      "id, subject, sender_email, sender_name, status, assigned_agent_id, received_at, closed_at",
-    )
-    .eq("company_id", profile.company_id)
-    .is("archived_at", null)
-    .gte("received_at", localDateStringToUtcISO(from, timezone))
-    .lte("received_at", localDateStringToUtcISO(to, timezone, 23, 59, 59, 999))
-    .order("received_at", { ascending: false });
-
   const canFilterByAgent = profile.role !== "company_agent";
-
-  if (canFilterByAgent && params.agentId) {
-    if (params.agentId === "unassigned") {
-      query = query.is("assigned_agent_id", null);
-    } else {
-      query = query.eq("assigned_agent_id", params.agentId);
-    }
-  } else if (showMineOnly) {
-    query = query.eq("assigned_agent_id", user.id);
-  }
-
   const searchTerm = params.q?.trim();
-  if (searchTerm) {
-    const escaped = escapeOrValue(searchTerm);
-    query = query.or(
-      `subject.ilike."%${escaped}%",sender_name.ilike."%${escaped}%",sender_email.ilike."%${escaped}%"`,
-    );
-  }
+  const companyId = profile.company_id;
+  const receivedFrom = localDateStringToUtcISO(from, timezone);
+  const receivedTo = localDateStringToUtcISO(to, timezone, 23, 59, 59, 999);
 
-  const [{ data: allTickets }, { data: agents }] = await Promise.all([query, agentsQuery]);
+  // Every filter except the status tab. Counting and paging happen in the
+  // database: Supabase returns at most 1000 rows per request, so counting
+  // downloaded rows silently stops at 1000.
+  const ticketsQuery = (
+    columns: string,
+    options?: { count: "exact"; head: true },
+  ) => {
+    let query = supabase
+      .from("tickets")
+      .select(columns, options)
+      .eq("company_id", companyId)
+      .is("archived_at", null)
+      .gte("received_at", receivedFrom)
+      .lte("received_at", receivedTo);
 
-  const agentNameById = await buildAgentNameMap(agents ?? []);
+    if (canFilterByAgent && params.agentId) {
+      query =
+        params.agentId === "unassigned"
+          ? query.is("assigned_agent_id", null)
+          : query.eq("assigned_agent_id", params.agentId);
+    } else if (showMineOnly) {
+      query = query.eq("assigned_agent_id", user.id);
+    }
 
-  // Counts reflect the mine/date filters but not the active status tab, so
-  // switching tabs doesn't change the numbers shown on the other tabs.
-  const counts: Record<string, number> = { all: (allTickets ?? []).length };
-  for (const status of STATUS_VALUES) {
-    counts[status] = (allTickets ?? []).filter((tk) => tk.status === status).length;
-  }
+    if (searchTerm) {
+      const escaped = escapeOrValue(searchTerm);
+      query = query.or(
+        `subject.ilike."%${escaped}%",sender_name.ilike."%${escaped}%",sender_email.ilike."%${escaped}%"`,
+      );
+    }
+    return query;
+  };
+  const countQuery = () => ticketsQuery("id", { count: "exact", head: true });
 
-  const tickets = params.status
-    ? (allTickets ?? []).filter((tk) => tk.status === params.status)
-    : (allTickets ?? []);
+  // Counts reflect the mine/agent/date/search filters but not the active
+  // status tab, so switching tabs doesn't change the other tabs' numbers.
+  const [allCount, statusCounts, { data: agents }] = await Promise.all([
+    countRows(countQuery()),
+    Promise.all(
+      STATUS_VALUES.map((status) => countRows(countQuery().eq("status", status))),
+    ),
+    agentsQuery,
+  ]);
+  const counts: Record<string, number> = { all: allCount };
+  STATUS_VALUES.forEach((status, i) => {
+    counts[status] = statusCounts[i];
+  });
+
+  const activeStatus = STATUS_VALUES.find((s) => s === params.status);
+  const total = activeStatus ? counts[activeStatus] : counts.all;
 
   const { page, pageSize, totalPages, start, end } = resolvePagination(
-    tickets.length,
+    total,
     params.page,
     params.pageSize,
   );
-  const pageTickets = tickets.slice(start, end);
+
+  let pageQuery = ticketsQuery(
+    "id, subject, sender_email, sender_name, status, assigned_agent_id, received_at, closed_at",
+  );
+  if (activeStatus) pageQuery = pageQuery.eq("status", activeStatus);
+
+  const [{ data: pageRows }, agentNameById] = await Promise.all([
+    end > start
+      ? pageQuery
+          .order("received_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(start, end - 1)
+      : Promise.resolve({ data: [] }),
+    buildAgentNameMap(agents ?? []),
+  ]);
+  const pageTickets = (pageRows ?? []) as unknown as {
+    id: string;
+    subject: string;
+    sender_email: string;
+    sender_name: string | null;
+    status: string;
+    assigned_agent_id: string | null;
+    received_at: string;
+    closed_at: string | null;
+  }[];
 
   const tabs = [
     { value: "", label: t("dashboard.statusTabs.all"), count: counts.all },
@@ -454,7 +490,7 @@ export default async function TicketsListPage({
           pageSize={pageSize}
           from={start + 1}
           to={end}
-          total={tickets.length}
+          total={total}
           buildPageHref={(p) => hrefFor({ page: String(p) })}
           buildPageSizeHref={(s) => hrefFor({ pageSize: String(s), page: "1" })}
         />

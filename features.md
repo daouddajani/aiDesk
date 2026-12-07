@@ -52,7 +52,7 @@ Customers never need an account, a portal or a password. Everything works by ema
 
 ## For supervisors
 
-- **Team performance:** tickets assigned, open and closed per agent, plus average resolution time, over any date range.
+- **Team performance:** tickets assigned, open and closed per agent, plus average resolution time, over any date range. The numbers cover tickets received in the chosen period, so they always match the ticket list for the same dates, however many tickets you have.
 - **Reports:** tickets opened per day, hours logged per day, top requesters, most common issues, tickets by status, and busiest days of the week and hours of the day.
 
 ---

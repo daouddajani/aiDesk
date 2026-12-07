@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { resolvePagination } from "@/lib/pagination";
+import { fetchAllRows } from "@/lib/supabaseRows";
 import { TicketPagination } from "@/components/TicketPagination";
 import { EditCategoryForm } from "../tickets/[id]/EditCategoryForm";
 
@@ -45,12 +46,22 @@ export default async function TagsPage({
     redirect("/dashboard");
   }
 
-  const { data: allTickets } = await supabase
-    .from("tickets")
-    .select("id, subject, category")
-    .eq("company_id", profile.company_id)
-    .is("archived_at", null)
-    .order("received_at", { ascending: false });
+  // Paged past Supabase's 1000-row response cap so every ticket's tag counts.
+  const companyId = profile.company_id;
+  const allTickets = await fetchAllRows<{
+    id: string;
+    subject: string;
+    category: string | null;
+  }>((rangeFrom, rangeTo) =>
+    supabase
+      .from("tickets")
+      .select("id, subject, category")
+      .eq("company_id", companyId)
+      .is("archived_at", null)
+      .order("received_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(rangeFrom, rangeTo),
+  );
 
   // One dropdown option per normalized tag, labelled with the first spelling
   // seen, alphabetized.

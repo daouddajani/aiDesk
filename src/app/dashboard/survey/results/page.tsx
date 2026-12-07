@@ -12,6 +12,7 @@ import {
   todayLocalDateString,
 } from "@/lib/timezone";
 import { resolvePagination } from "@/lib/pagination";
+import { fetchAllRows } from "@/lib/supabaseRows";
 import { TicketPagination } from "@/components/TicketPagination";
 import { SURVEY_FACES } from "@/lib/surveyFaces";
 
@@ -91,16 +92,27 @@ export default async function SurveyResultsPage({
 
   // Scoped to surveys *sent* in the period, so the response rate compares
   // like with like.
-  const [{ data: sentRows }, { data: questions }, { data: agents }] = await Promise.all([
-    supabase
-      .from("survey_responses")
-      .select("id, ticket_id, agent_id, submitted_at, comment")
-      .eq("company_id", profile.company_id)
-      .not("sent_at", "is", null)
-      .gte("sent_at", localDateStringToUtcISO(from, timezone))
-      .lte("sent_at", localDateStringToUtcISO(to, timezone, 23, 59, 59, 999))
-      .order("submitted_at", { ascending: false, nullsFirst: false })
-      .limit(5000),
+  // Paged past Supabase's 1000-row response cap (.limit() can't raise it).
+  const companyId = profile.company_id;
+  const [sentRows, { data: questions }, { data: agents }] = await Promise.all([
+    fetchAllRows<{
+      id: string;
+      ticket_id: string;
+      agent_id: string | null;
+      submitted_at: string | null;
+      comment: string | null;
+    }>((rangeFrom, rangeTo) =>
+      supabase
+        .from("survey_responses")
+        .select("id, ticket_id, agent_id, submitted_at, comment")
+        .eq("company_id", companyId)
+        .not("sent_at", "is", null)
+        .gte("sent_at", localDateStringToUtcISO(from, timezone))
+        .lte("sent_at", localDateStringToUtcISO(to, timezone, 23, 59, 59, 999))
+        .order("submitted_at", { ascending: false, nullsFirst: false })
+        .order("id")
+        .range(rangeFrom, rangeTo),
+    ),
     supabase
       .from("survey_questions")
       .select("id, text, position, archived_at")
@@ -130,12 +142,23 @@ export default async function SurveyResultsPage({
 
   const submitted = sent.filter((r) => r.submitted_at);
 
+  // 200 responses × several questions can exceed 1000 answers, so each chunk
+  // is paged too.
   const answerChunks = await Promise.all(
     chunk(submitted.map((r) => r.id)).map((ids) =>
-      supabase.from("survey_answers").select("response_id, question_id, rating").in("response_id", ids),
+      fetchAllRows<{ response_id: string; question_id: string; rating: number }>(
+        (rangeFrom, rangeTo) =>
+          supabase
+            .from("survey_answers")
+            .select("response_id, question_id, rating")
+            .in("response_id", ids)
+            .order("response_id")
+            .order("question_id")
+            .range(rangeFrom, rangeTo),
+      ),
     ),
   );
-  const answers = answerChunks.flatMap((c) => c.data ?? []);
+  const answers = answerChunks.flat();
 
   const agentNameById = await buildAgentNameMap(agents ?? []);
 
