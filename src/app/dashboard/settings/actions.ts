@@ -11,6 +11,7 @@ import {
   type DayOfWeekKey,
   type WorkingHoursDay,
 } from "@/lib/workingHours";
+import { STATUS_SLUG_RE } from "@/lib/statusPage";
 
 const AI_PROVIDERS: AIProviderName[] = ["openai", "anthropic", "gemini"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -69,6 +70,15 @@ export async function updateCompanySettings(
   const surveyEnabled = formData.get("surveyEnabled") === "on";
   const celebrateTicketClose = formData.get("celebrateTicketClose") === "on";
   const badgesEnabled = formData.get("badgesEnabled") === "on";
+  const statusPageEnabled = formData.get("statusPageEnabled") === "on";
+  const statusSlug = String(formData.get("statusSlug") ?? "").trim().toLowerCase();
+
+  if (statusSlug && !STATUS_SLUG_RE.test(statusSlug)) {
+    return { error: t("invalidStatusSlug") };
+  }
+  if (statusPageEnabled && !statusSlug) {
+    return { error: t("statusSlugRequired") };
+  }
 
   if (!name) {
     return { error: t("nameRequired") };
@@ -103,11 +113,14 @@ export async function updateCompanySettings(
       survey_enabled: surveyEnabled,
       celebrate_ticket_close: celebrateTicketClose,
       badges_enabled: badgesEnabled,
+      status_page_enabled: statusPageEnabled,
+      status_slug: statusSlug || null,
     })
     .eq("id", profile.company_id);
 
   if (error) {
-    return { error: t("updateFailed") };
+    // 23505 = unique violation; status_slug is the only unique column here.
+    return { error: error.code === "23505" ? t("statusSlugTaken") : t("updateFailed") };
   }
 
   revalidatePath("/dashboard/settings");

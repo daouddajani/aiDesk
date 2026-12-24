@@ -17,6 +17,7 @@ import {
   TagsIcon,
   SurveyIcon,
   BadgesIcon,
+  StatusPageIcon,
 } from "@/components/shell/icons";
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
@@ -28,6 +29,7 @@ export function buildNavItems(
     unreadNotifications?: number;
     surveyEnabled?: boolean;
     badgesEnabled?: boolean;
+    statusPageEnabled?: boolean;
   },
 ): ShellNavItem[] {
   if (role === "super_admin") {
@@ -87,6 +89,15 @@ export function buildNavItems(
                   href: "/dashboard/badges",
                   label: t("nav.badges"),
                   icon: <BadgesIcon />,
+                },
+              ]
+            : []),
+          ...(options?.statusPageEnabled
+            ? [
+                {
+                  href: "/dashboard/status",
+                  label: t("nav.statusPage"),
+                  icon: <StatusPageIcon />,
                 },
               ]
             : []),

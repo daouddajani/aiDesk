@@ -17,6 +17,8 @@ type Company = {
   survey_enabled: boolean;
   celebrate_ticket_close: boolean;
   badges_enabled: boolean;
+  status_page_enabled: boolean;
+  status_slug: string | null;
 };
 
 type AgentOption = {
@@ -185,6 +187,33 @@ export function CompanySettingsForm({
           {t("badgesEnabledLabel")}
         </label>
         <p className="text-xs font-semibold text-ink-sub">{t("badgesEnabledHint")}</p>
+      </div>
+
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="statusPageEnabled"
+            defaultChecked={company.status_page_enabled}
+            className="h-4 w-4 rounded border-border"
+          />
+          {t("statusPageEnabledLabel")}
+        </label>
+        <div className="flex items-center gap-1.5">
+          <span className="shrink-0 text-xs font-semibold text-ink-sub" dir="ltr">
+            {(company.helpdesk_url ?? "").replace(/\/$/, "")}/status/
+          </span>
+          <input
+            name="statusSlug"
+            defaultValue={company.status_slug ?? ""}
+            placeholder={t("statusSlugPlaceholder")}
+            maxLength={40}
+            dir="ltr"
+            aria-label={t("statusSlugLabel")}
+            className="w-full rounded-[10px] border border-border bg-surface-alt px-3.5 py-2.5 text-[13.5px] text-ink"
+          />
+        </div>
+        <p className="text-xs font-semibold text-ink-sub">{t("statusPageEnabledHint")}</p>
       </div>
 
       {state?.error && <p className="text-sm text-danger">{state.error}</p>}

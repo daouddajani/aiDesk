@@ -15,6 +15,7 @@ Customers never need an account, a portal or a password. Everything works by ema
 - **Attachments are kept.** Files, and even screenshots pasted straight into the email body, are captured on the ticket.
 - **An instant reply after hours.** An email sent outside working hours gets an automatic reply in the company's own words, so the customer knows it was received.
 - **A satisfaction survey in one click.** When a ticket is closed, the customer gets a link to a short survey. They answer each question by tapping one of 5 smiley faces and can add a comment. No login is needed, and it works on phone or desktop.
+- **A public status page.** Customers can check whether your services are up, follow any ongoing issue step by step, and see planned maintenance, all on one simple page with no login. It refreshes itself every minute.
 - **Arabic and English.** The survey and every customer-facing page are available in both languages, including full right-to-left layout.
 
 ---
@@ -96,6 +97,13 @@ Customers never need an account, a portal or a password. Everything works by ema
 - **Junk detection** for mailboxes that have no built-in spam signal.
 - **Usage tracking:** a monthly AI usage total is shown in settings.
 - AI is fully optional. Everything works without it.
+
+### Status page
+- **Your own service status page** at a short address you choose (for example /status/your-company), with your logo and colors. Switch it on in settings.
+- **List your services** (email, internet, VPN, anything your customers rely on) and set each one's status: operational, degraded, partial outage, major outage or under maintenance. A banner at the top sums it up.
+- **Report incidents and post updates** (investigating, identified, monitoring, resolved), so customers see what's happening without opening a ticket. Resolving can put the affected services back to operational in one step.
+- **Schedule maintenance** with a start and end time, shown in advance.
+- **30 days of history** so customers can see past incidents and how they were handled.
 
 ### Branding
 - **Your logo and colors** throughout the help desk, including your own colors for the dashboard status cards.

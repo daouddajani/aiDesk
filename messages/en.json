@@ -58,7 +58,8 @@
     "notifications": "Notifications",
     "tags": "Tags",
     "survey": "Survey",
-    "badges": "Badges"
+    "badges": "Badges",
+    "statusPage": "Status page"
   },
   "login": {
     "title": "Sign in",
@@ -532,6 +533,9 @@
       "unauthorized": "Not authorized.",
       "nameRequired": "Company name is required.",
       "updateFailed": "Could not update company settings. Please try again.",
+      "invalidStatusSlug": "The status page address can only use lowercase letters, numbers and hyphens (3–40 characters, not starting or ending with a hyphen).",
+      "statusSlugRequired": "Choose an address for your status page to enable it.",
+      "statusSlugTaken": "That status page address is already taken. Please choose another.",
       "invalidNotificationEmail": "Enter a valid notification email address.",
       "notificationEmailRequired": "Add a notification email to enable this.",
       "helpdeskUrlRequired": "Add a helpdesk URL to enable this.",
@@ -614,7 +618,11 @@
     "celebrateTicketCloseLabel": "Celebrate every closed ticket",
     "celebrateTicketCloseHint": "Show a small party-popper animation to everyone in your team whenever any agent closes a ticket.",
     "badgesEnabledLabel": "Enable agent badges",
-    "badgesEnabledHint": "Create badges for milestones, the month's fastest responder and quickest closer, or monthly awards like Month hero. Agents see their badges on their profile. Manage them under Badges in the menu."
+    "badgesEnabledHint": "Create badges for milestones, the month's fastest responder and quickest closer, or monthly awards like Month hero. Agents see their badges on their profile. Manage them under Badges in the menu.",
+    "statusPageEnabledLabel": "Public status page",
+    "statusSlugLabel": "Status page address",
+    "statusSlugPlaceholder": "your-company",
+    "statusPageEnabledHint": "A page anyone can open without logging in, showing whether your services are up and any ongoing issues. Pick a short address, then manage it under Status page in the menu."
   },
   "profile": {
     "title": "My Profile",
@@ -850,6 +858,112 @@
       "agentMissing": "Pick an agent from your team.",
       "invalidMonth": "Pick a month.",
       "monthTaken": "This badge has already been awarded for that month. Remove that award first to change the winner."
+    }
+  },
+  "statusPage": {
+    "title": "Status page",
+    "description": "Your public service status page. Customers can open it without logging in to see whether your services are up and follow any ongoing issue.",
+    "viewPublic": "View public page",
+    "save": "Save",
+    "delete": "Delete",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "services": {
+      "title": "Services",
+      "name": "Service",
+      "namePlaceholder": "e.g. Email, Internet, VPN",
+      "description": "Description (optional)",
+      "status": "Current status",
+      "actions": "Actions",
+      "add": "Add service",
+      "archive": "Remove",
+      "empty": "No services yet. Add the services your customers rely on below."
+    },
+    "active": {
+      "title": "Ongoing incidents and maintenance",
+      "empty": "Nothing ongoing. Your page shows that all is well."
+    },
+    "incident": {
+      "heading": "Report an incident",
+      "title": "Title",
+      "titlePlaceholder": "e.g. Email delivery delays",
+      "impact": "Impact",
+      "affected": "Affected services",
+      "setStatus": "Set affected services to",
+      "keepStatus": "Leave as they are",
+      "message": "Message for your customers",
+      "messagePlaceholder": "What is happening and what you are doing about it.",
+      "submit": "Publish incident"
+    },
+    "maintenance": {
+      "heading": "Schedule maintenance",
+      "title": "Title",
+      "titlePlaceholder": "e.g. Network upgrade",
+      "start": "Starts",
+      "end": "Ends",
+      "timezoneHint": "Times are in your company's timezone (Settings).",
+      "submit": "Schedule maintenance"
+    },
+    "update": {
+      "status": "New status",
+      "messagePlaceholder": "Post an update for your customers…",
+      "markOperational": "Mark the affected services as operational",
+      "submit": "Post update"
+    },
+    "history": {
+      "title": "Last 30 days",
+      "empty": "No resolved incidents in the last 30 days."
+    },
+    "errors": {
+      "unauthorized": "You are not allowed to manage the status page.",
+      "nameRequired": "Enter a service name.",
+      "titleRequired": "Enter a title.",
+      "messageRequired": "Enter a message for your customers.",
+      "tooLong": "That text is too long.",
+      "invalidWindow": "Pick a start and an end time, with the end after the start.",
+      "failed": "Something went wrong. Please try again."
+    }
+  },
+  "statusPublic": {
+    "title": "Service status",
+    "metaTitle": "{company} — Service status",
+    "lastUpdated": "Last updated {time}",
+    "activeIncidents": "Current incidents",
+    "maintenance": "Scheduled maintenance",
+    "services": "Services",
+    "noServices": "No services listed yet.",
+    "pastIncidents": "Past incidents (last {days} days)",
+    "noPastIncidents": "No incidents reported.",
+    "maintenanceBadge": "Maintenance",
+    "window": "{start} – {end}",
+    "affects": "Affects: {services}",
+    "banner": {
+      "operational": "All systems operational",
+      "degraded": "Some services are running slowly",
+      "partial_outage": "Some services are partially unavailable",
+      "major_outage": "Major service outage",
+      "maintenance": "Maintenance in progress"
+    },
+    "componentStatus": {
+      "operational": "Operational",
+      "degraded": "Degraded performance",
+      "partial_outage": "Partial outage",
+      "major_outage": "Major outage",
+      "maintenance": "Under maintenance"
+    },
+    "impact": {
+      "minor": "Minor",
+      "major": "Major",
+      "critical": "Critical"
+    },
+    "incidentStatus": {
+      "investigating": "Investigating",
+      "identified": "Identified",
+      "monitoring": "Monitoring",
+      "resolved": "Resolved",
+      "scheduled": "Scheduled",
+      "in_progress": "In progress",
+      "completed": "Completed"
     }
   }
 }

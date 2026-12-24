@@ -132,3 +132,9 @@ export const BadgesIcon = () => (
     <path d="M8.5 13.9 7 22l5-3 5 3-1.5-8.1"></path>
   </svg>
 );
+
+export const StatusPageIcon = () => (
+  <svg {...common}>
+    <polyline points="3 12 7 12 10 5 14 19 17 12 21 12"></polyline>
+  </svg>
+);

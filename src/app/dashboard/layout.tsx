@@ -50,7 +50,7 @@ export default async function DashboardLayout({
     supabase
       .from("companies")
       .select(
-        "logo_url, theme_config, survey_enabled, celebrate_ticket_close, badges_enabled",
+        "logo_url, theme_config, survey_enabled, celebrate_ticket_close, badges_enabled, status_page_enabled",
       )
       .eq("id", profile.company_id)
       .single(),
@@ -73,6 +73,7 @@ export default async function DashboardLayout({
         unreadNotifications: unreadNotifications ?? 0,
         surveyEnabled: company?.survey_enabled ?? false,
         badgesEnabled: company?.badges_enabled ?? false,
+        statusPageEnabled: company?.status_page_enabled ?? false,
       })}
       user={{
         id: user.id,
