@@ -1031,6 +1031,7 @@
     "newIncident": "New incident",
     "newMaintenance": "New maintenance",
     "updateTo": "Update",
-    "serviceStatus": "Change service status"
+    "serviceStatus": "Change service status",
+    "notLinked": "This Telegram account isn't linked to a help desk admin, so I can't take updates from you. If you are an admin, open the Status page in your help desk, choose “Link my Telegram”, open the link and press Start."
   }
 }

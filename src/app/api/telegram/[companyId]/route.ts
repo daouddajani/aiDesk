@@ -111,7 +111,11 @@ async function handleUpdate(
     .eq("company_id", companyId)
     .eq("telegram_user_id", from.id)
     .maybeSingle();
-  if (!link || !(await isActiveAdmin(admin, companyId, link.profile_id))) return;
+  if (!link || !(await isActiveAdmin(admin, companyId, link.profile_id))) {
+    // Say why, or a new admin who hasn't linked yet just sees a dead bot.
+    if (!callback) await say("notLinked");
+    return;
+  }
 
   const { data: company } = await admin
     .from("companies")
