@@ -1,23 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
-import { localDateStringToUtcISO } from "@/lib/timezone";
-import {
-  COMPONENT_STATUSES,
-  INCIDENT_IMPACTS,
-  INCIDENT_STATUSES,
-  MAINTENANCE_STATUSES,
-  isClosingStatus,
-  type ComponentStatus,
-} from "@/lib/statusPage";
+import { executeStatusAction, parseStatusAction, revalidateStatus } from "@/lib/statusActions";
 
 const MAX_NAME = 80;
 const MAX_DESCRIPTION = 200;
-const MAX_TITLE = 150;
-const MAX_MESSAGE = 4000;
 
 async function requireCompanyAdmin() {
   const supabase = await createClient();
@@ -41,40 +30,24 @@ async function requireCompanyAdmin() {
 
 type Ctx = NonNullable<Awaited<ReturnType<typeof requireCompanyAdmin>>>;
 
-// The public page reads the same data, so refresh both.
-async function revalidateStatus(ctx: Ctx) {
-  revalidatePath("/dashboard/status");
-  const { data } = await ctx.supabase
-    .from("companies")
-    .select("status_slug")
-    .eq("id", ctx.companyId)
-    .single();
-  if (data?.status_slug) revalidatePath(`/status/${data.status_slug}`);
-}
+/** Runs a change through the logic shared with the Telegram bot and the API. */
+async function runStatusAction(ctx: Ctx, raw: Record<string, unknown>, timeZone?: string) {
+  const parsed = parseStatusAction(raw, timeZone);
+  const result = parsed.ok
+    ? await executeStatusAction(ctx.supabase, ctx.companyId, ctx.userId, parsed.action)
+    : parsed;
+  if (result.ok) return { success: true };
 
-function isComponentStatus(value: string): value is ComponentStatus {
-  return (COMPONENT_STATUSES as readonly string[]).includes(value);
-}
-
-/** Affected-service ids from checkboxes, kept only if they belong to the company. */
-async function readComponentIds(ctx: Ctx, formData: FormData) {
-  const ids = formData.getAll("componentIds").map(String).filter(Boolean);
-  if (ids.length === 0) return [];
-  const { data } = await ctx.supabase
-    .from("status_components")
-    .select("id")
-    .eq("company_id", ctx.companyId)
-    .in("id", ids);
-  return (data ?? []).map((c) => c.id as string);
-}
-
-async function setComponentsStatus(ctx: Ctx, ids: string[], status: ComponentStatus) {
-  if (ids.length === 0) return;
-  await ctx.supabase
-    .from("status_components")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("company_id", ctx.companyId)
-    .in("id", ids);
+  const t = await getTranslations("statusPage.errors");
+  switch (result.error) {
+    case "titleRequired":
+    case "messageRequired":
+    case "tooLong":
+    case "invalidWindow":
+      return { error: t(result.error) };
+    default:
+      return { error: t("failed") };
+  }
 }
 
 // ── Services ────────────────────────────────────────────────────────────────
@@ -108,22 +81,19 @@ export async function addComponent(_prev: unknown, formData: FormData) {
   });
   if (error) return { error: t("failed") };
 
-  await revalidateStatus(ctx);
+  await revalidateStatus(ctx.supabase, ctx.companyId);
   return { success: true };
 }
 
 export async function updateComponentStatus(_prev: unknown, formData: FormData) {
-  const t = await getTranslations("statusPage.errors");
   const ctx = await requireCompanyAdmin();
-  if (!ctx) return { error: t("unauthorized") };
+  if (!ctx) return { error: (await getTranslations("statusPage.errors"))("unauthorized") };
 
-  const componentId = String(formData.get("componentId") ?? "");
-  const status = String(formData.get("status") ?? "");
-  if (!componentId || !isComponentStatus(status)) return { error: t("failed") };
-
-  await setComponentsStatus(ctx, [componentId], status);
-  await revalidateStatus(ctx);
-  return { success: true };
+  return runStatusAction(ctx, {
+    type: "set_service_status",
+    service_ids: [String(formData.get("componentId") ?? "")],
+    service_status: formData.get("status"),
+  });
 }
 
 export async function renameComponent(_prev: unknown, formData: FormData) {
@@ -144,7 +114,7 @@ export async function renameComponent(_prev: unknown, formData: FormData) {
     .eq("company_id", ctx.companyId);
   if (error) return { error: t("failed") };
 
-  await revalidateStatus(ctx);
+  await revalidateStatus(ctx.supabase, ctx.companyId);
   return { success: true };
 }
 
@@ -181,7 +151,7 @@ export async function moveComponent(_prev: unknown, formData: FormData) {
     ),
   );
 
-  await revalidateStatus(ctx);
+  await revalidateStatus(ctx.supabase, ctx.companyId);
   return { success: true };
 }
 
@@ -200,162 +170,57 @@ export async function archiveComponent(_prev: unknown, formData: FormData) {
     .eq("company_id", ctx.companyId);
   if (error) return { error: t("failed") };
 
-  await revalidateStatus(ctx);
+  await revalidateStatus(ctx.supabase, ctx.companyId);
   return { success: true };
 }
 
 // ── Incidents & maintenance ─────────────────────────────────────────────────
 
 export async function reportIncident(_prev: unknown, formData: FormData) {
-  const t = await getTranslations("statusPage.errors");
   const ctx = await requireCompanyAdmin();
-  if (!ctx) return { error: t("unauthorized") };
+  if (!ctx) return { error: (await getTranslations("statusPage.errors"))("unauthorized") };
 
-  const title = String(formData.get("title") ?? "").trim();
-  const impact = String(formData.get("impact") ?? "");
-  const message = String(formData.get("message") ?? "").trim();
-  const setStatus = String(formData.get("setStatus") ?? "");
-
-  if (!title) return { error: t("titleRequired") };
-  if (!message) return { error: t("messageRequired") };
-  if (title.length > MAX_TITLE || message.length > MAX_MESSAGE) return { error: t("tooLong") };
-  if (!(INCIDENT_IMPACTS as readonly string[]).includes(impact)) return { error: t("failed") };
-  if (setStatus && !isComponentStatus(setStatus)) return { error: t("failed") };
-
-  const componentIds = await readComponentIds(ctx, formData);
-
-  const { data: incident, error } = await ctx.supabase
-    .from("status_incidents")
-    .insert({
-      company_id: ctx.companyId,
-      kind: "incident",
-      title,
-      impact,
-      status: "investigating",
-      component_ids: componentIds,
-    })
-    .select("id")
-    .single();
-  if (error || !incident) return { error: t("failed") };
-
-  await ctx.supabase.from("status_incident_updates").insert({
-    company_id: ctx.companyId,
-    incident_id: incident.id,
-    status: "investigating",
-    message,
-    created_by: ctx.userId,
+  return runStatusAction(ctx, {
+    type: "report_incident",
+    title: formData.get("title"),
+    impact: formData.get("impact"),
+    message: formData.get("message"),
+    service_ids: formData.getAll("componentIds"),
+    service_status: formData.get("setStatus"),
   });
-
-  if (setStatus && isComponentStatus(setStatus)) {
-    await setComponentsStatus(ctx, componentIds, setStatus);
-  }
-
-  await revalidateStatus(ctx);
-  return { success: true };
-}
-
-/** `2026-12-25T14:30` (datetime-local, company wall clock) → UTC ISO. */
-function localDateTimeToUtc(value: string, timeZone: string) {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match) return null;
-  return localDateStringToUtcISO(match[1], timeZone, Number(match[2]), Number(match[3]));
 }
 
 export async function scheduleMaintenance(_prev: unknown, formData: FormData) {
-  const t = await getTranslations("statusPage.errors");
   const ctx = await requireCompanyAdmin();
-  if (!ctx) return { error: t("unauthorized") };
+  if (!ctx) return { error: (await getTranslations("statusPage.errors"))("unauthorized") };
 
-  const title = String(formData.get("title") ?? "").trim();
-  const message = String(formData.get("message") ?? "").trim();
-  if (!title) return { error: t("titleRequired") };
-  if (!message) return { error: t("messageRequired") };
-  if (title.length > MAX_TITLE || message.length > MAX_MESSAGE) return { error: t("tooLong") };
-
+  // datetime-local inputs hold the company's wall clock.
   const timezone = await getCompanyTimezone(ctx.supabase, ctx.companyId);
-  const start = localDateTimeToUtc(String(formData.get("start") ?? ""), timezone);
-  const end = localDateTimeToUtc(String(formData.get("end") ?? ""), timezone);
-  if (!start || !end || end <= start) return { error: t("invalidWindow") };
-
-  const componentIds = await readComponentIds(ctx, formData);
-
-  const { data: incident, error } = await ctx.supabase
-    .from("status_incidents")
-    .insert({
-      company_id: ctx.companyId,
-      kind: "maintenance",
-      title,
-      status: "scheduled",
-      component_ids: componentIds,
-      scheduled_start: start,
-      scheduled_end: end,
-    })
-    .select("id")
-    .single();
-  if (error || !incident) return { error: t("failed") };
-
-  await ctx.supabase.from("status_incident_updates").insert({
-    company_id: ctx.companyId,
-    incident_id: incident.id,
-    status: "scheduled",
-    message,
-    created_by: ctx.userId,
-  });
-
-  await revalidateStatus(ctx);
-  return { success: true };
+  return runStatusAction(
+    ctx,
+    {
+      type: "schedule_maintenance",
+      title: formData.get("title"),
+      message: formData.get("message"),
+      service_ids: formData.getAll("componentIds"),
+      start: formData.get("start"),
+      end: formData.get("end"),
+    },
+    timezone,
+  );
 }
 
 export async function postIncidentUpdate(_prev: unknown, formData: FormData) {
-  const t = await getTranslations("statusPage.errors");
   const ctx = await requireCompanyAdmin();
-  if (!ctx) return { error: t("unauthorized") };
+  if (!ctx) return { error: (await getTranslations("statusPage.errors"))("unauthorized") };
 
-  const incidentId = String(formData.get("incidentId") ?? "");
-  const status = String(formData.get("status") ?? "");
-  const message = String(formData.get("message") ?? "").trim();
-  const markOperational = formData.get("markOperational") === "on";
-
-  if (!message) return { error: t("messageRequired") };
-  if (message.length > MAX_MESSAGE) return { error: t("tooLong") };
-
-  const { data: incident } = await ctx.supabase
-    .from("status_incidents")
-    .select("id, kind, component_ids")
-    .eq("id", incidentId)
-    .eq("company_id", ctx.companyId)
-    .single();
-  if (!incident) return { error: t("failed") };
-
-  const allowed: readonly string[] =
-    incident.kind === "maintenance" ? MAINTENANCE_STATUSES : INCIDENT_STATUSES;
-  if (!allowed.includes(status)) return { error: t("failed") };
-
-  const closing = isClosingStatus(status);
-  const { error } = await ctx.supabase
-    .from("status_incidents")
-    .update({ status, resolved_at: closing ? new Date().toISOString() : null })
-    .eq("id", incident.id)
-    .eq("company_id", ctx.companyId);
-  if (error) return { error: t("failed") };
-
-  await ctx.supabase.from("status_incident_updates").insert({
-    company_id: ctx.companyId,
-    incident_id: incident.id,
-    status,
-    message,
-    created_by: ctx.userId,
+  return runStatusAction(ctx, {
+    type: "post_update",
+    incident_id: formData.get("incidentId"),
+    status: formData.get("status"),
+    message: formData.get("message"),
+    mark_operational: formData.get("markOperational") === "on",
   });
-
-  const componentIds = (incident.component_ids ?? []) as string[];
-  if (closing && markOperational) {
-    await setComponentsStatus(ctx, componentIds, "operational");
-  } else if (incident.kind === "maintenance" && status === "in_progress") {
-    await setComponentsStatus(ctx, componentIds, "maintenance");
-  }
-
-  await revalidateStatus(ctx);
-  return { success: true };
 }
 
 export async function deleteIncident(_prev: unknown, formData: FormData) {
@@ -371,6 +236,6 @@ export async function deleteIncident(_prev: unknown, formData: FormData) {
     .eq("company_id", ctx.companyId);
   if (error) return { error: t("failed") };
 
-  await revalidateStatus(ctx);
+  await revalidateStatus(ctx.supabase, ctx.companyId);
   return { success: true };
 }

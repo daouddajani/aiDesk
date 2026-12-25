@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AIProvider, CompanyAIConfig } from "./types";
+import type { AIOperation, AIProvider, CompanyAIConfig } from "./types";
 import { OpenAIProvider } from "./openai";
 import { AnthropicProvider } from "./anthropic";
 import { GeminiProvider } from "./gemini";
@@ -27,7 +27,7 @@ export async function getAIProviderForCompany(
   });
   if (!apiKey) return null;
 
-  const logUsage = async (operation: "classify" | "embed", totalTokens: number) => {
+  const logUsage = async (operation: AIOperation, totalTokens: number) => {
     await adminClient.from("ai_usage_log").insert({
       company_id: companyId,
       provider: config.provider,

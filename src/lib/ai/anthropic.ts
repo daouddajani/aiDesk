@@ -1,6 +1,7 @@
 import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AIOperation,
   AIProvider,
   AgentSkills,
   ClassifyResult,
@@ -13,7 +14,13 @@ import {
   CLASSIFY_SYSTEM_PROMPT,
   classifyUserPrompt,
   parseClassifyJson,
+  parseJsonText,
 } from "./classifyPrompt";
+import {
+  STATUS_SYSTEM_PROMPT,
+  statusUserPrompt,
+  type StatusDraftContext,
+} from "./statusPrompt";
 
 const CHAT_MODEL = "claude-haiku-4-5-20251001";
 
@@ -27,6 +34,29 @@ export class AnthropicProvider implements AIProvider {
   ) {}
 
   async classify(subject: string, body: string): Promise<ClassifyResult> {
+    const text = await this.chatJson(
+      "classify",
+      CLASSIFY_SYSTEM_PROMPT,
+      classifyUserPrompt(subject, body),
+    );
+    return parseClassifyJson(text, body);
+  }
+
+  async draftStatusUpdate(message: string, context: StatusDraftContext): Promise<unknown> {
+    return parseJsonText(
+      await this.chatJson(
+        "status_draft",
+        STATUS_SYSTEM_PROMPT,
+        statusUserPrompt(message, context),
+      ),
+    );
+  }
+
+  private async chatJson(
+    operation: AIOperation,
+    system: string,
+    user: string,
+  ): Promise<string> {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       method: "POST",
@@ -41,24 +71,24 @@ export class AnthropicProvider implements AIProvider {
         // 4000 chars) body echoed back in cleanBody.
         max_tokens: 2000,
         temperature: 0,
-        system: CLASSIFY_SYSTEM_PROMPT,
+        system,
         messages: [
-          { role: "user", content: classifyUserPrompt(subject, body) },
+          { role: "user", content: user },
         ],
       }),
     });
 
     if (!res.ok) {
       throw new Error(
-        `Anthropic classify failed: ${res.status} ${await res.text()}`,
+        `Anthropic ${operation} failed: ${res.status} ${await res.text()}`,
       );
     }
 
     const data = await res.json();
     const totalTokens =
       (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0);
-    await this.logUsage("classify", totalTokens);
-    return parseClassifyJson(data.content[0].text, body);
+    await this.logUsage(operation, totalTokens);
+    return data.content[0].text;
   }
 
   async suggestAgent(

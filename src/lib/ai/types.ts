@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { StatusDraftContext } from "./statusPrompt";
 
 export type ClassifyResult = {
   // Short free-text label for the type of problem, matched against agent
@@ -30,15 +31,20 @@ export type CompanyAIConfig = {
   provider?: AIProviderName;
 };
 
+export type AIOperation = "classify" | "embed" | "status_draft";
+
 // Called after every billable API call so usage can be shown back to the
 // company admin in Settings.
 export type UsageLogger = (
-  operation: "classify" | "embed",
+  operation: AIOperation,
   totalTokens: number,
 ) => Promise<void>;
 
 export interface AIProvider {
   classify(subject: string, body: string): Promise<ClassifyResult>;
+  // Turns an admin's free-text message into a status page change. The result
+  // is unvalidated model output; see parseStatusAction().
+  draftStatusUpdate(message: string, context: StatusDraftContext): Promise<unknown>;
   suggestAgent(category: string, agents: AgentSkills[]): Promise<string | null>;
   embed(text: string): Promise<number[]>;
   suggestAnswer(

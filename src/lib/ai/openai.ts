@@ -1,6 +1,7 @@
 import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AIOperation,
   AIProvider,
   AgentSkills,
   ClassifyResult,
@@ -13,7 +14,13 @@ import {
   CLASSIFY_SYSTEM_PROMPT,
   classifyUserPrompt,
   parseClassifyJson,
+  parseJsonText,
 } from "./classifyPrompt";
+import {
+  STATUS_SYSTEM_PROMPT,
+  statusUserPrompt,
+  type StatusDraftContext,
+} from "./statusPrompt";
 
 const CHAT_MODEL = "gpt-4o-mini";
 
@@ -30,6 +37,29 @@ export class OpenAIProvider implements AIProvider {
   }
 
   async classify(subject: string, body: string): Promise<ClassifyResult> {
+    const text = await this.chatJson(
+      "classify",
+      CLASSIFY_SYSTEM_PROMPT,
+      classifyUserPrompt(subject, body),
+    );
+    return parseClassifyJson(text, body);
+  }
+
+  async draftStatusUpdate(message: string, context: StatusDraftContext): Promise<unknown> {
+    return parseJsonText(
+      await this.chatJson(
+        "status_draft",
+        STATUS_SYSTEM_PROMPT,
+        statusUserPrompt(message, context),
+      ),
+    );
+  }
+
+  private async chatJson(
+    operation: AIOperation,
+    system: string,
+    user: string,
+  ): Promise<string> {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       method: "POST",
@@ -42,19 +72,19 @@ export class OpenAIProvider implements AIProvider {
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: CLASSIFY_SYSTEM_PROMPT },
-          { role: "user", content: classifyUserPrompt(subject, body) },
+          { role: "system", content: system },
+          { role: "user", content: user },
         ],
       }),
     });
 
     if (!res.ok) {
-      throw new Error(`OpenAI classify failed: ${res.status} ${await res.text()}`);
+      throw new Error(`OpenAI ${operation} failed: ${res.status} ${await res.text()}`);
     }
 
     const data = await res.json();
-    await this.logUsage("classify", data.usage?.total_tokens ?? 0);
-    return parseClassifyJson(data.choices[0].message.content, body);
+    await this.logUsage(operation, data.usage?.total_tokens ?? 0);
+    return data.choices[0].message.content;
   }
 
   async suggestAgent(

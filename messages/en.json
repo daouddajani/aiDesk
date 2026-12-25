@@ -922,6 +922,51 @@
       "tooLong": "That text is too long.",
       "invalidWindow": "Pick a start and an end time, with the end after the start.",
       "failed": "Something went wrong. Please try again."
+    },
+    "integrations": {
+      "telegram": {
+        "title": "Update by Telegram",
+        "description": "Message your own Telegram bot in plain words, for example “Email is down, we are looking into it”. The bot prepares the update and publishes it only after you tap Publish.",
+        "aiOff": "AI is turned off, so the bot can't understand messages yet.",
+        "openSettings": "Open settings",
+        "step1": "In Telegram, open @BotFather and send /newbot.",
+        "step2": "Choose a name for your bot. BotFather replies with a token.",
+        "step3": "Paste the token below.",
+        "token": "Bot token",
+        "connect": "Connect bot",
+        "disconnect": "Disconnect",
+        "connectedAs": "Connected bot:",
+        "link": "Link my Telegram",
+        "openLink": "Open Telegram and press Start",
+        "linkHint": "This link is only for you, works once and expires in 15 minutes.",
+        "unlink": "Unlink"
+      },
+      "api": {
+        "title": "Update from other tools",
+        "description": "Let an AI agent or monitoring tool post updates using an API key. Anything sent with a key is published immediately, so share keys carefully.",
+        "name": "Name",
+        "namePlaceholder": "e.g. Monitoring agent",
+        "key": "Key",
+        "lastUsed": "Last used",
+        "never": "Never",
+        "actions": "Actions",
+        "create": "Create key",
+        "keyOnce": "Copy this key now. It won't be shown again.",
+        "copy": "Copy",
+        "revoke": "Revoke",
+        "exampleTitle": "How to use it",
+        "exampleRead": "See your services and open incidents, with their ids",
+        "exampleReport": "Report an incident",
+        "exampleResolve": "Resolve it"
+      },
+      "errors": {
+        "unauthorized": "You are not allowed to manage the status page.",
+        "invalidToken": "Telegram did not accept that token. Copy it again from @BotFather.",
+        "needsHttps": "Telegram needs a public https address. Connect the bot from your live help desk.",
+        "webhookFailed": "The bot was saved, but Telegram could not be connected. Disconnect it and try again.",
+        "keyNameRequired": "Enter a name for the key (up to 60 characters).",
+        "failed": "Something went wrong. Please try again."
+      }
     }
   },
   "statusPublic": {
@@ -965,5 +1010,27 @@
       "in_progress": "In progress",
       "completed": "Completed"
     }
+  },
+  "statusBot": {
+    "linked": "Your account is linked. Tell me what is happening, for example “Email is down, we are looking into it”. I'll show you a draft before anything is published.",
+    "linkInvalid": "This link has expired or was already used. Create a new one on the Status page of your help desk.",
+    "help": "Tell me in plain words what is happening. I can report an incident, post an update, resolve it, schedule maintenance or change a service's status. Nothing is published until you tap Publish.",
+    "pageDisabled": "Your status page is turned off. Turn it on in the help desk settings first.",
+    "textOnly": "I can only read text messages.",
+    "tooLong": "That message is too long. Please send a shorter one.",
+    "aiOff": "AI is turned off for your help desk, so I can't read messages. Turn it on in the settings.",
+    "aiFailed": "I couldn't reach the AI service. Nothing was published. Please try again.",
+    "notUnderstood": "I couldn't turn that into a status update. Please say it another way.",
+    "failed": "Something went wrong and the update was not saved. Please check the Status page and try again.",
+    "publish": "Publish",
+    "cancel": "Cancel",
+    "published": "Published",
+    "cancelled": "Cancelled. Nothing was published.",
+    "draftGone": "This draft is no longer available. Please send your message again.",
+    "alreadyClosed": "Not published: this item is already closed or was deleted.",
+    "newIncident": "New incident",
+    "newMaintenance": "New maintenance",
+    "updateTo": "Update",
+    "serviceStatus": "Change service status"
   }
 }

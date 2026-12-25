@@ -1,6 +1,7 @@
 import { AI_TIMEOUT_MS } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AIOperation,
   AIProvider,
   AgentSkills,
   ClassifyResult,
@@ -13,7 +14,13 @@ import {
   CLASSIFY_SYSTEM_PROMPT,
   classifyUserPrompt,
   parseClassifyJson,
+  parseJsonText,
 } from "./classifyPrompt";
+import {
+  STATUS_SYSTEM_PROMPT,
+  statusUserPrompt,
+  type StatusDraftContext,
+} from "./statusPrompt";
 
 const CHAT_MODEL = "gemini-2.5-flash";
 
@@ -28,6 +35,29 @@ export class GeminiProvider implements AIProvider {
   ) {}
 
   async classify(subject: string, body: string): Promise<ClassifyResult> {
+    const text = await this.chatJson(
+      "classify",
+      CLASSIFY_SYSTEM_PROMPT,
+      classifyUserPrompt(subject, body),
+    );
+    return parseClassifyJson(text, body);
+  }
+
+  async draftStatusUpdate(message: string, context: StatusDraftContext): Promise<unknown> {
+    return parseJsonText(
+      await this.chatJson(
+        "status_draft",
+        STATUS_SYSTEM_PROMPT,
+        statusUserPrompt(message, context),
+      ),
+    );
+  }
+
+  private async chatJson(
+    operation: AIOperation,
+    system: string,
+    user: string,
+  ): Promise<string> {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${CHAT_MODEL}:generateContent?key=${this.apiKey}`,
       {
@@ -36,12 +66,12 @@ export class GeminiProvider implements AIProvider {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           system_instruction: {
-            parts: [{ text: CLASSIFY_SYSTEM_PROMPT }],
+            parts: [{ text: system }],
           },
           contents: [
             {
               role: "user",
-              parts: [{ text: classifyUserPrompt(subject, body) }],
+              parts: [{ text: user }],
             },
           ],
           generationConfig: {
@@ -54,16 +84,16 @@ export class GeminiProvider implements AIProvider {
 
     if (!res.ok) {
       throw new Error(
-        `Gemini classify failed: ${res.status} ${await res.text()}`,
+        `Gemini ${operation} failed: ${res.status} ${await res.text()}`,
       );
     }
 
     const data = await res.json();
     await this.logUsage(
-      "classify",
+      operation,
       data.usageMetadata?.totalTokenCount ?? 0,
     );
-    return parseClassifyJson(data.candidates[0].content.parts[0].text, body);
+    return data.candidates[0].content.parts[0].text;
   }
 
   async suggestAgent(

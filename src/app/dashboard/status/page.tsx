@@ -17,6 +17,7 @@ import {
   ReportIncidentForm,
   ScheduleMaintenanceForm,
 } from "./StatusForms";
+import { IntegrationsSection } from "./IntegrationsSection";
 
 const TH = "px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase";
 const CARD = "space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-card";
@@ -160,6 +161,8 @@ export default async function StatusAdminPage() {
         <h2 className={H2}>{t("statusPage.maintenance.heading")}</h2>
         <ScheduleMaintenanceForm components={componentOptions} />
       </section>
+
+      <IntegrationsSection companyId={profile.company_id} timezone={timezone} />
 
       <section className="space-y-3">
         <h2 className={H2}>{t("statusPage.history.title")}</h2>

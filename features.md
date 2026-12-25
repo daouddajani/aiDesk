@@ -104,6 +104,8 @@ Customers never need an account, a portal or a password. Everything works by ema
 - **Report incidents and post updates** (investigating, identified, monitoring, resolved), so customers see what's happening without opening a ticket. Resolving can put the affected services back to operational in one step.
 - **Schedule maintenance** with a start and end time, shown in advance.
 - **30 days of history** so customers can see past incidents and how they were handled.
+- **Update it from your phone with Telegram.** Message your own Telegram bot in plain words, such as "email is down, we're looking into it", and AI prepares the update. You check the draft and tap Publish; nothing goes public before that. It can report, update and resolve incidents, schedule maintenance and change a service's status, in English or Arabic. (Needs AI switched on.)
+- **Let your other tools post updates.** Create an API key so an AI agent or monitoring tool can read your services and publish updates on its own. Keys can be revoked at any time.
 
 ### Branding
 - **Your logo and colors** throughout the help desk, including your own colors for the dashboard status cards.

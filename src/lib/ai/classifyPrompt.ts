@@ -13,6 +13,16 @@ export function classifyUserPrompt(subject: string, body: string): string {
 
 // Anthropic and Gemini sometimes wrap JSON in ```json fences despite
 // instructions not to — OpenAI's json_object mode doesn't need this.
+export function parseJsonText(text: string): unknown {
+  return JSON.parse(
+    text
+      .trim()
+      .replace(/^```(?:json)?\n?/, "")
+      .replace(/```$/, "")
+      .trim(),
+  );
+}
+
 export function parseClassifyJson(
   text: string,
   originalBody: string,
@@ -21,12 +31,7 @@ export function parseClassifyJson(
   isJunk: boolean;
   cleanBody: string;
 } {
-  const stripped = text
-    .trim()
-    .replace(/^```(?:json)?\n?/, "")
-    .replace(/```$/, "")
-    .trim();
-  const parsed = JSON.parse(stripped);
+  const parsed = parseJsonText(text) as Record<string, unknown>;
   return {
     category: String(parsed.category ?? "general").slice(0, 100),
     isJunk: Boolean(parsed.isJunk),
