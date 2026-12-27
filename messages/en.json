@@ -1009,6 +1009,19 @@
       "scheduled": "Scheduled",
       "in_progress": "In progress",
       "completed": "Completed"
+    },
+    "maintenanceCard": {
+      "startsIn": "Starts in",
+      "endsIn": "In progress, ends in",
+      "due": "Due to start",
+      "overrun": "In progress, past the planned end time",
+      "start": "Starts",
+      "end": "Ends",
+      "timezone": "Times are in {timezone}",
+      "days": "{count, plural, one {day} other {days}}",
+      "hours": "{count, plural, one {hour} other {hours}}",
+      "minutes": "min",
+      "seconds": "sec"
     }
   },
   "statusBot": {

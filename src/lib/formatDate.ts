@@ -21,3 +21,17 @@ export function formatDateTime(date: string | Date, timeZone: string): string {
   });
   return `${datePart}, ${timePart}`;
 }
+
+/** Hours and minutes only, for planned times where seconds are noise. */
+export function formatTime(date: string | Date, timeZone: string): string {
+  return new Date(date).toLocaleTimeString("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+export function formatWeekday(date: string | Date, timeZone: string, locale: string): string {
+  return new Date(date).toLocaleDateString(locale, { timeZone, weekday: "long" });
+}

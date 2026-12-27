@@ -1009,6 +1009,19 @@
       "scheduled": "مجدولة",
       "in_progress": "جارية",
       "completed": "مكتملة"
+    },
+    "maintenanceCard": {
+      "startsIn": "تبدأ خلال",
+      "endsIn": "جارية، تنتهي خلال",
+      "due": "حان موعد البدء",
+      "overrun": "جارية، تجاوزت وقت الانتهاء المخطط",
+      "start": "البداية",
+      "end": "النهاية",
+      "timezone": "الأوقات حسب المنطقة الزمنية {timezone}",
+      "days": "{count, plural, one {يوم} two {يومان} few {أيام} many {يوماً} other {يوم}}",
+      "hours": "{count, plural, one {ساعة} two {ساعتان} few {ساعات} other {ساعة}}",
+      "minutes": "دقيقة",
+      "seconds": "ثانية"
     }
   },
   "statusBot": {
