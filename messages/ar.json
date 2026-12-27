@@ -980,7 +980,6 @@
     "pastIncidents": "الحوادث السابقة (آخر {days} يوماً)",
     "noPastIncidents": "لم يتم الإبلاغ عن أي حوادث.",
     "maintenanceBadge": "صيانة",
-    "window": "{start} – {end}",
     "affectedSystems": "الأنظمة المتأثرة",
     "affects": "يؤثر على: {services}",
     "banner": {

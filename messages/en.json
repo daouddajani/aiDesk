@@ -980,7 +980,6 @@
     "pastIncidents": "Past incidents (last {days} days)",
     "noPastIncidents": "No incidents reported.",
     "maintenanceBadge": "Maintenance",
-    "window": "{start} – {end}",
     "affectedSystems": "Affected systems",
     "affects": "Affects: {services}",
     "banner": {

@@ -35,7 +35,8 @@ export type StatusUpdate = {
 // by both the public /status/<slug> page and the admin /dashboard/status page;
 // `children` is where the admin page puts its update/delete forms. Maintenance
 // that isn't finished gets a violet card that shows its title and date, and
-// opens to the countdown, times, affected services and updates.
+// opens to the countdown, times, affected services and updates. Closed items
+// collapse the same way; an open incident always shows everything.
 export async function StatusIncidentCard({
   t,
   incident,
@@ -65,6 +66,32 @@ export async function StatusIncidentCard({
   const now = new Date().getTime();
   const phase =
     openWindow && maintenancePhase(incident.status, openWindow.start, openWindow.end, now);
+
+  // Closed items collapse too: maintenance shows its planned window, an
+  // incident the time from report to resolution.
+  const closedWindow = !isClosingStatus(incident.status)
+    ? null
+    : incident.scheduled_start && incident.scheduled_end
+      ? { start: incident.scheduled_start, end: incident.scheduled_end }
+      : { start: incident.created_at, end: incident.resolved_at ?? incident.created_at };
+  const cardWindow = openWindow ?? closedWindow;
+
+  const badges = (
+    <>
+      {incident.impact && (
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${IMPACT_CLASSES[incident.impact as IncidentImpact] ?? ""}`}
+        >
+          {t(`statusPublic.impact.${incident.impact}`)}
+        </span>
+      )}
+      {incident.kind === "maintenance" && (
+        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+          {t("statusPublic.maintenanceBadge")}
+        </span>
+      )}
+    </>
+  );
 
   const details = (
     <>
@@ -103,14 +130,6 @@ export async function StatusIncidentCard({
             </p>
           </div>
         </>
-      )}
-      {incident.kind === "maintenance" && !openWindow && incident.scheduled_start && incident.scheduled_end && (
-        <p className="text-sm font-semibold text-ink-sub">
-          {t("statusPublic.window", {
-            start: formatDateTime(incident.scheduled_start, timezone),
-            end: formatDateTime(incident.scheduled_end, timezone),
-          })}
-        </p>
       )}
       {affected.length > 0 && (
         <div className="space-y-1.5">
@@ -154,22 +173,31 @@ export async function StatusIncidentCard({
     </>
   );
 
-  if (openWindow) {
+  if (cardWindow) {
     return (
-      <article className="rounded-2xl border-2 border-violet-500 bg-violet-50 shadow-card dark:border-violet-400 dark:bg-violet-950">
+      <article
+        className={`rounded-2xl shadow-card ${
+          openWindow
+            ? "border-2 border-violet-500 bg-violet-50 dark:border-violet-400 dark:bg-violet-950"
+            : "border border-border bg-surface"
+        }`}
+      >
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-5 [&::-webkit-details-marker]:hidden">
             <div className="min-w-0 flex-1">
-              <h3 className="text-lg font-extrabold break-words text-ink">{incident.title}</h3>
-              <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
-                <bdi>{formatWindow(openWindow.start, openWindow.end, timezone)}</bdi>
+              <h3 className={`font-extrabold break-words text-ink ${openWindow ? "text-lg" : "text-[15px]"}`}>{incident.title}</h3>
+              <p
+                className={`text-sm font-semibold ${openWindow ? "text-violet-800 dark:text-violet-200" : "text-ink-sub"}`}
+              >
+                <bdi>{formatWindow(cardWindow.start, cardWindow.end, timezone)}</bdi>
               </p>
             </div>
-            {phase !== "ended" && (
+            {openWindow && phase !== "ended" && (
               <span className="shrink-0 rounded-full bg-violet-700 px-3 py-1 text-xs font-bold text-white">
                 {t(`statusPublic.incidentStatus.${phase === "upcoming" ? "scheduled" : "in_progress"}`)}
               </span>
             )}
+            {!openWindow && <div className="shrink-0">{badges}</div>}
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
@@ -178,7 +206,9 @@ export async function StatusIncidentCard({
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="h-5 w-5 shrink-0 text-violet-800 transition-transform group-open:rotate-180 dark:text-violet-200"
+              className={`h-5 w-5 shrink-0 transition-transform group-open:rotate-180 ${
+                openWindow ? "text-violet-800 dark:text-violet-200" : "text-ink-sub"
+              }`}
             >
               <path d="m5 7.5 5 5 5-5" />
             </svg>
@@ -193,20 +223,7 @@ export async function StatusIncidentCard({
     <article className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="text-[15px] font-extrabold text-ink">{incident.title}</h3>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {incident.impact && (
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${IMPACT_CLASSES[incident.impact as IncidentImpact] ?? ""}`}
-            >
-              {t(`statusPublic.impact.${incident.impact}`)}
-            </span>
-          )}
-          {incident.kind === "maintenance" && (
-            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
-              {t("statusPublic.maintenanceBadge")}
-            </span>
-          )}
-        </div>
+        <div className="flex flex-wrap items-center gap-1.5">{badges}</div>
       </div>
       {details}
     </article>
