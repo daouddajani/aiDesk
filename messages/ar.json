@@ -981,6 +981,7 @@
     "noPastIncidents": "لم يتم الإبلاغ عن أي حوادث.",
     "maintenanceBadge": "صيانة",
     "window": "{start} – {end}",
+    "affectedSystems": "الأنظمة المتأثرة",
     "affects": "يؤثر على: {services}",
     "banner": {
       "operational": "جميع الأنظمة تعمل بشكل طبيعي",
@@ -1013,7 +1014,7 @@
     "maintenanceCard": {
       "startsIn": "تبدأ خلال",
       "endsIn": "جارية، تنتهي خلال",
-      "due": "حان موعد البدء",
+      "ended": "انتهى الوقت المخطط",
       "overrun": "جارية، تجاوزت وقت الانتهاء المخطط",
       "start": "البداية",
       "end": "النهاية",

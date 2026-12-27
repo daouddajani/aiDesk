@@ -29,6 +29,23 @@ export function isClosingStatus(status: string) {
   return status === "resolved" || status === "completed";
 }
 
+export type MaintenancePhase = "upcoming" | "running" | "overrun" | "ended";
+
+// Where open maintenance stands right now. Scheduled maintenance counts as
+// running during its planned window even if nobody moved it to in_progress;
+// nothing is written to the database, the page just follows the clock.
+export function maintenancePhase(
+  status: string,
+  start: string,
+  end: string,
+  now: number,
+): MaintenancePhase {
+  const pastEnd = now >= Date.parse(end);
+  if (status === "in_progress") return pastEnd ? "overrun" : "running";
+  if (now < Date.parse(start)) return "upcoming";
+  return pastEnd ? "ended" : "running";
+}
+
 // Worst first — the overall banner shows the worst active service status.
 const SEVERITY: Record<ComponentStatus, number> = {
   major_outage: 4,

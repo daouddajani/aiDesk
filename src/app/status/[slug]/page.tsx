@@ -4,13 +4,14 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveThemeColors, type CompanyThemeConfig } from "@/lib/companyTheme";
-import { formatDate, formatDateTime } from "@/lib/formatDate";
+import { formatDate, formatDateTime, formatWindow } from "@/lib/formatDate";
 import { toLocalDateString } from "@/lib/timezone";
 import {
   BANNER_CLASSES,
   COMPONENT_STATUS_DOT,
   COMPONENT_STATUS_TEXT,
   STATUS_SLUG_RE,
+  maintenancePhase,
   worstStatus,
   type ComponentStatus,
 } from "@/lib/statusPage";
@@ -58,7 +59,37 @@ export default async function PublicStatusPage({
     await loadStatusData(createAdminClient(), company.id);
 
   const componentNameById = new Map(components.map((c) => [c.id, c.name]));
-  const overall = worstStatus(components.map((c) => c.status));
+  const now = new Date().getTime();
+
+  // Maintenance under way that affects listed services takes over the banner.
+  const running = openMaintenance.flatMap((m) => {
+    const services = components.filter((c) => m.component_ids?.includes(c.id));
+    if (!m.scheduled_start || !m.scheduled_end || services.length === 0) return [];
+    const phase = maintenancePhase(m.status, m.scheduled_start, m.scheduled_end, now);
+    if (phase !== "running" && phase !== "overrun") return [];
+    return [{ id: m.id, title: m.title, start: m.scheduled_start, end: m.scheduled_end, services }];
+  });
+  const underMaintenance = new Set(running.flatMap((m) => m.services.map((s) => s.id)));
+  const statusOf = (c: { id: string; status: string }) =>
+    (c.status === "operational" && underMaintenance.has(c.id)
+      ? "maintenance"
+      : c.status) as ComponentStatus;
+  const overall = worstStatus(components.map(statusOf));
+  // An outage must stay visible next to running maintenance.
+  const showOverall =
+    running.length === 0 || (overall !== "operational" && overall !== "maintenance");
+
+  const upcomingChanges = openMaintenance
+    .flatMap((m) => [m.scheduled_start, m.scheduled_end])
+    .map((time) => (time ? Date.parse(time) - now : 0))
+    .filter((ms) => ms > 0);
+  const nextChangeIn = upcomingChanges.length > 0 ? Math.min(...upcomingChanges) : null;
+
+  const lastUpdated = (
+    <p className="text-xs font-semibold opacity-90">
+      {t("statusPublic.lastUpdated", { time: formatDateTime(new Date(now), timezone) })}
+    </p>
+  );
   const themeColors = resolveThemeColors(company.theme_config as CompanyThemeConfig | null);
   const themeStyle = themeColors
     ? ({ "--color-primary": themeColors.primaryColor } as React.CSSProperties)
@@ -84,7 +115,7 @@ export default async function PublicStatusPage({
 
   return (
     <main className="flex flex-1 justify-center bg-bg p-4 sm:p-6" style={themeStyle}>
-      <StatusAutoRefresh />
+      <StatusAutoRefresh nextChangeIn={nextChangeIn} />
       <div className="w-full max-w-3xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 pt-2">
           {company.logo_url ? (
@@ -98,12 +129,35 @@ export default async function PublicStatusPage({
           </h1>
         </header>
 
-        <section className={`rounded-2xl p-5 shadow-card ${BANNER_CLASSES[overall]}`}>
-          <p className="text-lg font-extrabold">{t(`statusPublic.banner.${overall}`)}</p>
-          <p className="text-xs font-semibold opacity-90">
-            {t("statusPublic.lastUpdated", { time: formatDateTime(new Date(), timezone) })}
-          </p>
-        </section>
+        {showOverall && (
+          <section className={`rounded-2xl p-5 shadow-card ${BANNER_CLASSES[overall]}`}>
+            <p className="text-lg font-extrabold">{t(`statusPublic.banner.${overall}`)}</p>
+            {lastUpdated}
+          </section>
+        )}
+
+        {running.map((m, i) => (
+          <section key={m.id} className="space-y-3 rounded-2xl bg-violet-700 p-5 text-white shadow-card">
+            <div>
+              <p className="text-sm font-bold">{t("statusPublic.banner.maintenance")}</p>
+              <p className="text-2xl font-extrabold break-words">{m.title}</p>
+              <p className="text-sm font-semibold">
+                <bdi>{formatWindow(m.start, m.end, timezone)}</bdi>
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-sm font-bold">{t("statusPublic.affectedSystems")}</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {m.services.map((s) => (
+                  <li key={s.id} className="rounded-full bg-white px-3 py-1 text-sm font-bold text-violet-800">
+                    {s.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {!showOverall && i === 0 && lastUpdated}
+          </section>
+        ))}
 
         {activeIncidents.length > 0 && (
           <section className="space-y-3">
@@ -128,7 +182,7 @@ export default async function PublicStatusPage({
           ) : (
             <ul className="divide-y divide-border">
               {components.map((c) => {
-                const status = c.status as ComponentStatus;
+                const status = statusOf(c);
                 return (
                   <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
                     <div className="min-w-0">

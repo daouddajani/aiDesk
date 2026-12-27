@@ -1,7 +1,12 @@
 import { getLocale, type getTranslations } from "next-intl/server";
 import { MaintenanceCountdown } from "@/components/MaintenanceCountdown";
-import { formatDate, formatDateTime, formatTime, formatWeekday } from "@/lib/formatDate";
-import { IMPACT_CLASSES, isClosingStatus, type IncidentImpact } from "@/lib/statusPage";
+import { formatDate, formatDateTime, formatTime, formatWeekday, formatWindow } from "@/lib/formatDate";
+import {
+  IMPACT_CLASSES,
+  isClosingStatus,
+  maintenancePhase,
+  type IncidentImpact,
+} from "@/lib/statusPage";
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -29,7 +34,8 @@ export type StatusUpdate = {
 // One incident or maintenance with its update timeline (newest first). Used
 // by both the public /status/<slug> page and the admin /dashboard/status page;
 // `children` is where the admin page puts its update/delete forms. Maintenance
-// that isn't finished gets a violet card with a countdown so it stands out.
+// that isn't finished gets a violet card that shows its title and date, and
+// opens to the countdown, times, affected services and updates.
 export async function StatusIncidentCard({
   t,
   incident,
@@ -56,45 +62,19 @@ export async function StatusIncidentCard({
     incident.scheduled_end
       ? { start: incident.scheduled_start, end: incident.scheduled_end }
       : null;
+  const now = new Date().getTime();
+  const phase =
+    openWindow && maintenancePhase(incident.status, openWindow.start, openWindow.end, now);
 
-  return (
-    <article
-      className={`rounded-2xl p-5 shadow-card ${
-        openWindow
-          ? "space-y-4 border-2 border-violet-500 bg-violet-50 dark:border-violet-400 dark:bg-violet-950"
-          : "space-y-3 border border-border bg-surface"
-      }`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className={`font-extrabold text-ink ${openWindow ? "text-lg" : "text-[15px]"}`}>{incident.title}</h3>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {incident.impact && (
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${IMPACT_CLASSES[incident.impact as IncidentImpact] ?? ""}`}
-            >
-              {t(`statusPublic.impact.${incident.impact}`)}
-            </span>
-          )}
-          {openWindow && (
-            <span className="rounded-full bg-violet-700 px-3 py-1 text-xs font-bold text-white">
-              {t(`statusPublic.incidentStatus.${incident.status}`)}
-            </span>
-          )}
-          {incident.kind === "maintenance" && !openWindow && (
-            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
-              {t("statusPublic.maintenanceBadge")}
-            </span>
-          )}
-        </div>
-      </div>
-
+  const details = (
+    <>
       {openWindow && (
         <>
           <MaintenanceCountdown
             status={incident.status}
             start={openWindow.start}
             end={openWindow.end}
-            serverNow={new Date().getTime()}
+            serverNow={now}
           />
           <div className="space-y-1.5">
             <dl className="grid gap-2 sm:grid-cols-2">
@@ -155,6 +135,64 @@ export async function StatusIncidentCard({
       </ol>
 
       {children}
+    </>
+  );
+
+  if (openWindow) {
+    return (
+      <article className="rounded-2xl border-2 border-violet-500 bg-violet-50 shadow-card dark:border-violet-400 dark:bg-violet-950">
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-5 [&::-webkit-details-marker]:hidden">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg font-extrabold break-words text-ink">{incident.title}</h3>
+              <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
+                <bdi>{formatWindow(openWindow.start, openWindow.end, timezone)}</bdi>
+              </p>
+            </div>
+            {phase !== "ended" && (
+              <span className="shrink-0 rounded-full bg-violet-700 px-3 py-1 text-xs font-bold text-white">
+                {t(`statusPublic.incidentStatus.${phase === "upcoming" ? "scheduled" : "in_progress"}`)}
+              </span>
+            )}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5 shrink-0 text-violet-800 transition-transform group-open:rotate-180 dark:text-violet-200"
+            >
+              <path d="m5 7.5 5 5 5-5" />
+            </svg>
+          </summary>
+          <div className="space-y-4 px-5 pb-5">{details}</div>
+        </details>
+      </article>
+    );
+  }
+
+  return (
+    <article className="space-y-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="text-[15px] font-extrabold text-ink">{incident.title}</h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {incident.impact && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${IMPACT_CLASSES[incident.impact as IncidentImpact] ?? ""}`}
+            >
+              {t(`statusPublic.impact.${incident.impact}`)}
+            </span>
+          )}
+          {incident.kind === "maintenance" && (
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+              {t("statusPublic.maintenanceBadge")}
+            </span>
+          )}
+        </div>
+      </div>
+      {details}
     </article>
   );
 }

@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { maintenancePhase } from "@/lib/statusPage";
 
-// Live countdown on an open maintenance card: to the start while scheduled,
-// to the planned end while in progress. Reaching zero never implies a status
-// change; only the admin moves maintenance to in progress or completed.
+// Live countdown on an open maintenance card: to the start before the planned
+// window, to the planned end once it is running.
 export function MaintenanceCountdown({
   status,
   start,
@@ -26,14 +26,15 @@ export function MaintenanceCountdown({
     return () => clearInterval(timer);
   }, []);
 
-  const inProgress = status === "in_progress";
+  const phase = maintenancePhase(status, start, end, now);
+  const inProgress = phase === "running";
   const left = Math.ceil((Date.parse(inProgress ? end : start) - now) / 1000);
 
-  if (left <= 0) {
+  if (phase === "overrun" || phase === "ended") {
     return (
       <p className="flex items-center gap-2.5 text-lg font-extrabold text-violet-800 dark:text-violet-200">
         <span className="h-3 w-3 shrink-0 rounded-full bg-violet-600 motion-safe:animate-pulse dark:bg-violet-400" />
-        {inProgress ? t("overrun") : t("due")}
+        {t(phase)}
       </p>
     );
   }

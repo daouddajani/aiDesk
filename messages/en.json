@@ -981,6 +981,7 @@
     "noPastIncidents": "No incidents reported.",
     "maintenanceBadge": "Maintenance",
     "window": "{start} – {end}",
+    "affectedSystems": "Affected systems",
     "affects": "Affects: {services}",
     "banner": {
       "operational": "All systems operational",
@@ -1013,7 +1014,7 @@
     "maintenanceCard": {
       "startsIn": "Starts in",
       "endsIn": "In progress, ends in",
-      "due": "Due to start",
+      "ended": "The planned time has ended",
       "overrun": "In progress, past the planned end time",
       "start": "Starts",
       "end": "Ends",

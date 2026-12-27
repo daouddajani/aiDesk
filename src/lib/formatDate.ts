@@ -32,6 +32,14 @@ export function formatTime(date: string | Date, timeZone: string): string {
   });
 }
 
+/** A planned window; the end date is only repeated when it's another day. */
+export function formatWindow(start: string, end: string, timeZone: string): string {
+  const startDate = formatDate(start, timeZone);
+  const endDate = formatDate(end, timeZone);
+  const endText = `${endDate === startDate ? "" : `${endDate}, `}${formatTime(end, timeZone)}`;
+  return `${startDate}, ${formatTime(start, timeZone)} – ${endText}`;
+}
+
 export function formatWeekday(date: string | Date, timeZone: string, locale: string): string {
   return new Date(date).toLocaleDateString(locale, { timeZone, weekday: "long" });
 }
