@@ -113,9 +113,25 @@ export async function StatusIncidentCard({
         </p>
       )}
       {affected.length > 0 && (
-        <p className={`font-semibold ${openWindow ? "text-sm text-ink" : "text-xs text-ink-sub"}`}>
-          {t("statusPublic.affects", { services: affected.join(", ") })}
-        </p>
+        <div className="space-y-1.5">
+          <p className={`text-xs font-bold ${openWindow ? "text-violet-800 dark:text-violet-200" : "text-ink-sub"}`}>
+            {t("statusPublic.affectedSystems")}
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {affected.map((name, i) => (
+              <li
+                key={i}
+                className={`rounded-lg border px-2.5 py-1 text-[13px] font-bold ${
+                  openWindow
+                    ? "border-violet-300 bg-surface text-violet-800 dark:border-violet-700 dark:text-violet-200"
+                    : "border-border bg-surface-alt text-ink"
+                }`}
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <ol className={`space-y-3 border-s-2 ps-4 ${openWindow ? "border-violet-300 dark:border-violet-700" : "border-border"}`}>
