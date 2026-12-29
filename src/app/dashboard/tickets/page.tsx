@@ -17,7 +17,11 @@ import { countRows } from "@/lib/supabaseRows";
 import { TicketPagination } from "@/components/TicketPagination";
 import { TicketsRefreshButton } from "@/components/TicketsRefreshButton";
 import { TicketsAutoRefresh } from "@/components/TicketsAutoRefresh";
+import { companyTicketsQuery } from "@/lib/ticketQuery";
+import { getTicketViewCookie } from "@/lib/ticketView";
 import { NewTicketForm } from "./NewTicketForm";
+import { TicketInbox } from "./TicketInbox";
+import { ViewSwitch } from "./ViewSwitch";
 import { STATUS_BADGE_CLASSES } from "@/lib/companyTheme";
 
 const STATUS_VALUES = ["new", "pending", "on_process", "closed"] as const;
@@ -48,13 +52,6 @@ function buildHref(
   return qs ? `${base}?${qs}` : base;
 }
 
-// PostgREST's .or() filter syntax treats commas/parentheses as structural, so
-// any value containing them must be double-quoted, with backslashes and
-// double quotes within it escaped.
-function escapeOrValue(value: string) {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
-
 export default async function TicketsListPage({
   searchParams,
 }: {
@@ -67,6 +64,9 @@ export default async function TicketsListPage({
     q?: string;
     page?: string;
     pageSize?: string;
+    folder?: string;
+    ticket?: string;
+    suggest?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -94,19 +94,73 @@ export default async function TicketsListPage({
   const showMineOnly = params.mine === "me";
 
   // Started before the timezone lookup so it doesn't wait on it. Supabase
-  // query builders are lazy, so .then() is what actually sends the request.
-  const agentsQuery = supabase
-    .from("profiles")
-    .select("id, full_name, disabled")
-    .eq("company_id", profile.company_id)
-    .then((res) => res);
+  // query builders are lazy, so resolving it is what sends the request.
+  const agentsQuery = Promise.resolve(
+    supabase
+      .from("profiles")
+      .select("id, full_name, disabled")
+      .eq("company_id", profile.company_id),
+  ).then((res) => res.data ?? []);
+  const agentNamesQuery = agentsQuery.then(buildAgentNameMap);
 
   const timezone = await getCompanyTimezone(supabase, profile.company_id);
+  const newTicketForm = agentsQuery.then(async (agents) => {
+    const names = await agentNamesQuery;
+    return (
+      <NewTicketForm
+        currentUserId={user.id}
+        agentOptions={agents
+          .filter((agent) => !agent.disabled && agent.id !== user.id)
+          .map((agent) => ({
+            id: agent.id,
+            name: names.get(agent.id) ?? t("common.unnamed"),
+          }))}
+      />
+    );
+  });
+  const titleBar = (
+    <div className="flex flex-wrap items-center gap-3">
+      <h1 className="text-[22px] font-extrabold tracking-tight text-ink md:text-[27px]">
+        {t("dashboard.title")}
+      </h1>
+      <TicketsRefreshButton label={t("dashboard.refresh")} />
+      <span className="text-xs text-ink-sub">
+        {t("dashboard.lastRefreshed")}:{" "}
+        {formatDateTime(new Date().toISOString(), timezone)}
+      </span>
+      <TicketsAutoRefresh
+        enabled={profile.auto_refresh_enabled}
+        intervalMinutes={profile.auto_refresh_interval_minutes}
+      />
+      {/* A promise, so the ticket queries below don't wait for it. */}
+      {newTicketForm}
+    </div>
+  );
+
+  // A link with a folder in it is an inbox link, whatever this browser uses.
+  if (params.folder || (await getTicketViewCookie()) === "inbox") {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          {titleBar}
+          <ViewSwitch view="inbox" />
+        </div>
+        <TicketInbox
+          supabase={supabase}
+          companyId={profile.company_id}
+          userId={user.id}
+          timezone={timezone}
+          params={params}
+          agentNames={agentNamesQuery}
+        />
+      </div>
+    );
+  }
+
   const from = params.from || daysAgoLocalDateString(timezone, 15);
   const to = params.to || todayLocalDateString(timezone);
 
   const canFilterByAgent = profile.role !== "company_agent";
-  const searchTerm = params.q?.trim();
   const companyId = profile.company_id;
   const receivedFrom = localDateStringToUtcISO(from, timezone);
   const receivedTo = localDateStringToUtcISO(to, timezone, 23, 59, 59, 999);
@@ -118,11 +172,10 @@ export default async function TicketsListPage({
     columns: string,
     options?: { count: "exact"; head: true },
   ) => {
-    let query = supabase
-      .from("tickets")
-      .select(columns, options)
-      .eq("company_id", companyId)
-      .is("archived_at", null)
+    let query = companyTicketsQuery(supabase, companyId, columns, {
+      count: options,
+      search: params.q,
+    })
       .gte("received_at", receivedFrom)
       .lte("received_at", receivedTo);
 
@@ -135,19 +188,13 @@ export default async function TicketsListPage({
       query = query.eq("assigned_agent_id", user.id);
     }
 
-    if (searchTerm) {
-      const escaped = escapeOrValue(searchTerm);
-      query = query.or(
-        `subject.ilike."%${escaped}%",sender_name.ilike."%${escaped}%",sender_email.ilike."%${escaped}%"`,
-      );
-    }
     return query;
   };
   const countQuery = () => ticketsQuery("id", { count: "exact", head: true });
 
   // Counts reflect the mine/agent/date/search filters but not the active
   // status tab, so switching tabs doesn't change the other tabs' numbers.
-  const [allCount, statusCounts, { data: agents }] = await Promise.all([
+  const [allCount, statusCounts, agents] = await Promise.all([
     countRows(countQuery()),
     Promise.all(
       STATUS_VALUES.map((status) => countRows(countQuery().eq("status", status))),
@@ -180,7 +227,7 @@ export default async function TicketsListPage({
           .order("id", { ascending: false })
           .range(start, end - 1)
       : Promise.resolve({ data: [] }),
-    buildAgentNameMap(agents ?? []),
+    agentNamesQuery,
   ]);
   const pageTickets = (pageRows ?? []) as unknown as {
     id: string;
@@ -220,34 +267,13 @@ export default async function TicketsListPage({
       ...overrides,
     });
 
-  const lastRefreshedAt = new Date().toISOString();
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink md:text-[27px]">
-            {t("dashboard.title")}
-          </h1>
-          <TicketsRefreshButton label={t("dashboard.refresh")} />
-          <span className="text-xs text-ink-sub">
-            {t("dashboard.lastRefreshed")}: {formatDateTime(lastRefreshedAt, timezone)}
-          </span>
-          <TicketsAutoRefresh
-            enabled={profile.auto_refresh_enabled}
-            intervalMinutes={profile.auto_refresh_interval_minutes}
-          />
-          <NewTicketForm
-            currentUserId={user.id}
-            agentOptions={(agents ?? [])
-              .filter((agent) => !agent.disabled && agent.id !== user.id)
-              .map((agent) => ({
-                id: agent.id,
-                name: agentNameById.get(agent.id) ?? t("common.unnamed"),
-              }))}
-          />
-        </div>
+        {titleBar}
 
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewSwitch view="table" />
         <div className="flex items-center gap-1 rounded-[10px] border border-border bg-surface p-1">
           <Link
             href={hrefFor({ mine: "me" })}
@@ -269,6 +295,7 @@ export default async function TicketsListPage({
           >
             {t("dashboard.allTickets")}
           </Link>
+        </div>
         </div>
       </div>
 
@@ -320,7 +347,7 @@ export default async function TicketsListPage({
             >
               <option value="">{t("dashboard.allAgents")}</option>
               <option value="unassigned">{t("tickets.unassigned")}</option>
-              {(agents ?? []).map((agent) => (
+              {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agentNameById.get(agent.id) ?? t("common.unnamed")}
                 </option>

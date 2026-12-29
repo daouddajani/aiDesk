@@ -13,6 +13,14 @@ import { localDateStringToUtcISO } from "@/lib/timezone";
 import { attachmentStorageKey } from "@/lib/ticketIngestion";
 import { sendSurveyInvitation } from "@/lib/survey";
 import { awardMilestoneBadges } from "@/lib/badges";
+import { setTicketViewCookie } from "@/lib/ticketView";
+
+// The inbox view shows the ticket inside /dashboard/tickets, next to a list
+// and counts that the same change can affect.
+function revalidateTicket(ticketId: string) {
+  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidatePath("/dashboard/tickets");
+}
 
 async function requireCompanyMember() {
   const supabase = await createClient();
@@ -103,6 +111,11 @@ async function assignTicket(
   return null;
 }
 
+export async function switchTicketView(formData: FormData) {
+  await setTicketViewCookie(formData.get("view") === "inbox" ? "inbox" : "table");
+  redirect("/dashboard/tickets");
+}
+
 export async function createTicket(_prevState: unknown, formData: FormData) {
   const t = await getTranslations("tickets.newTicket.errors");
   const ctx = await requireCompanyMember();
@@ -183,7 +196,7 @@ export async function takeOwnership(_prevState: unknown, formData: FormData) {
   if (result === "closed") return { error: t("closed") };
   if (result === "failed") return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }
 
@@ -214,7 +227,7 @@ export async function reassignTicket(_prevState: unknown, formData: FormData) {
   if (result === "closed") return { error: t("closed") };
   if (result === "failed") return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }
 
@@ -250,7 +263,7 @@ export async function startTimer(_prevState: unknown, formData: FormData) {
 
   if (error) return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }
 
@@ -271,7 +284,7 @@ export async function stopTimer(_prevState: unknown, formData: FormData) {
 
   if (error) return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }
 
@@ -493,7 +506,7 @@ export async function addComment(_prevState: unknown, formData: FormData) {
       );
 
       if (sendError) {
-        revalidatePath(`/dashboard/tickets/${ticketId}`);
+        revalidateTicket(ticketId);
         return {
           error: t("sendFailed", { message: sendError }),
         };
@@ -501,7 +514,7 @@ export async function addComment(_prevState: unknown, formData: FormData) {
     }
   }
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
 
   if (attachmentError) {
     return { error: t("attachmentFailed", { message: attachmentError }) };
@@ -585,7 +598,7 @@ export async function closeTicket(_prevState: unknown, formData: FormData) {
     }
   }
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }
 
@@ -625,7 +638,7 @@ export async function reopenTicket(_prevState: unknown, formData: FormData) {
     is_internal: true,
   });
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }
 
@@ -678,7 +691,7 @@ export async function addReminder(_prevState: unknown, formData: FormData) {
 
   if (error) return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   revalidatePath("/dashboard/reminders");
   return { success: true };
 }
@@ -734,8 +747,7 @@ export async function archiveTicket(_prevState: unknown, formData: FormData) {
     is_internal: true,
   });
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
-  revalidatePath("/dashboard/tickets");
+  revalidateTicket(ticketId);
   revalidatePath("/dashboard/archived");
   return { success: true };
 }
@@ -762,7 +774,7 @@ export async function updateTicketCategory(
 
   if (error) return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   revalidatePath("/dashboard/tags");
   return { success: true };
 }
@@ -784,6 +796,6 @@ export async function deleteComment(_prevState: unknown, formData: FormData) {
 
   if (error) return { error: t("failed") };
 
-  revalidatePath(`/dashboard/tickets/${ticketId}`);
+  revalidateTicket(ticketId);
   return { success: true };
 }

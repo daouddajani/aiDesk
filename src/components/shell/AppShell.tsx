@@ -150,7 +150,9 @@ export async function AppShell({
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-8 md:py-8">
+          {/* A page that needs the full width (the ticket inbox) renders a
+              data-wide element. */}
+          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 has-[[data-wide]]:max-w-none md:px-8 md:py-8">
             {children}
           </main>
         </div>

@@ -199,6 +199,28 @@
     "noTickets": "لا توجد تذاكر.",
     "noTicketsWithStatus": "لا توجد تذاكر بحالة \"{status}\"."
   },
+  "inbox": {
+    "view": {
+      "label": "طريقة العرض",
+      "table": "جدول",
+      "inbox": "بريد وارد"
+    },
+    "folders": {
+      "label": "المجلدات",
+      "mine": "تذاكري المفتوحة",
+      "unassigned": "غير مسندة",
+      "open": "كل المفتوحة"
+    },
+    "list": "التذاكر",
+    "pane": "التذكرة المحددة",
+    "range": "{from}–{to} من {total}",
+    "unread": "تحديث غير مقروء",
+    "empty": "اختر تذكرة لقراءتها هنا.",
+    "notFound": "هذه التذكرة غير متاحة.",
+    "openFull": "فتح الصفحة الكاملة",
+    "details": "تفاصيل التذكرة",
+    "showSuggestions": "عرض حلول سابقة مقترحة"
+  },
   "tickets": {
     "from": "من {name} ({email})",
     "watchers": "أيضًا في هذا الموضوع:",
@@ -214,6 +236,7 @@
     "aiSuggestedAgent": "الموظف المقترح بالذكاء الاصطناعي:",
     "suggestedAnswers": {
       "title": "حلول سابقة مقترحة",
+      "none": "لم يتم العثور على حلول سابقة مشابهة.",
       "solutionLabel": "الحل"
     },
     "assignmentHistory": {

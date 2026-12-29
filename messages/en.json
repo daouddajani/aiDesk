@@ -199,6 +199,28 @@
     "noTickets": "No tickets.",
     "noTicketsWithStatus": "No tickets with status \"{status}\"."
   },
+  "inbox": {
+    "view": {
+      "label": "View",
+      "table": "Table",
+      "inbox": "Inbox"
+    },
+    "folders": {
+      "label": "Folders",
+      "mine": "My open tickets",
+      "unassigned": "Unassigned",
+      "open": "All open"
+    },
+    "list": "Tickets",
+    "pane": "Selected ticket",
+    "range": "{from}–{to} of {total}",
+    "unread": "Unread update",
+    "empty": "Select a ticket to read it here.",
+    "notFound": "This ticket isn't available.",
+    "openFull": "Open full page",
+    "details": "Ticket details",
+    "showSuggestions": "Show suggested past solutions"
+  },
   "tickets": {
     "from": "From {name} ({email})",
     "watchers": "Also on this thread:",
@@ -214,6 +236,7 @@
     "aiSuggestedAgent": "AI suggested agent:",
     "suggestedAnswers": {
       "title": "Suggested past solutions",
+      "none": "No similar past solutions found.",
       "solutionLabel": "Solution"
     },
     "assignmentHistory": {
