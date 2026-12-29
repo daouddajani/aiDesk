@@ -200,10 +200,10 @@
     "noTicketsWithStatus": "لا توجد تذاكر بحالة \"{status}\"."
   },
   "inbox": {
-    "view": {
-      "label": "طريقة العرض",
-      "table": "جدول",
-      "inbox": "بريد وارد"
+    "days": {
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "earlier": "أقدم"
     },
     "folders": {
       "label": "المجلدات",
@@ -653,6 +653,9 @@
     "language": "اللغة",
     "languageEnglish": "الإنجليزية",
     "languageArabic": "العربية",
+    "ticketView": "طريقة عرض صفحة التذاكر",
+    "ticketViewTable": "جدول",
+    "ticketViewInbox": "بريد وارد (مثل Outlook)",
     "autoRefreshLabel": "تحديث صفحة التذاكر تلقائيًا",
     "autoRefreshIntervalLabel": "فاصل التحديث (بالدقائق)",
     "submit": "حفظ التغييرات",

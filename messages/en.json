@@ -200,10 +200,10 @@
     "noTicketsWithStatus": "No tickets with status \"{status}\"."
   },
   "inbox": {
-    "view": {
-      "label": "View",
-      "table": "Table",
-      "inbox": "Inbox"
+    "days": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
     },
     "folders": {
       "label": "Folders",
@@ -653,6 +653,9 @@
     "language": "Language",
     "languageEnglish": "English",
     "languageArabic": "Arabic",
+    "ticketView": "Tickets page view",
+    "ticketViewTable": "Table",
+    "ticketViewInbox": "Inbox (like Outlook)",
     "autoRefreshLabel": "Auto-refresh tickets page",
     "autoRefreshIntervalLabel": "Refresh interval (minutes)",
     "submit": "Save changes",

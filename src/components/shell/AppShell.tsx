@@ -80,7 +80,7 @@ export async function AppShell({
   console.log("[theme-debug-appshell]", JSON.stringify({ themeColors, themeStyle }));
 
   const brand = (
-    <div className="flex items-center gap-3 px-5 py-5">
+    <div className="flex items-center gap-3 px-5 py-5 rail:justify-center rail:px-0 rail:py-3">
       {logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -93,7 +93,7 @@ export async function AppShell({
           AI
         </div>
       )}
-      <div className="text-[17px] font-extrabold tracking-tight text-ink">
+      <div className="text-[17px] font-extrabold tracking-tight text-ink rail:sr-only">
         AiDesk
       </div>
     </div>
@@ -102,7 +102,7 @@ export async function AppShell({
   return (
     <SidebarCollapseProvider>
       <div
-        className="flex min-h-screen flex-col bg-bg md:flex-row"
+        className="app-shell flex min-h-screen flex-col bg-bg md:flex-row wide:md:h-dvh wide:md:min-h-0 wide:md:overflow-hidden"
         style={themeStyle}
       >
         {companyId && <TicketNotifications companyId={companyId} />}
@@ -121,7 +121,7 @@ export async function AppShell({
         </CollapsibleSidebar>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-10 hidden items-center border-b border-border bg-surface px-7 py-3.5 md:flex">
+          <header className="sticky top-0 z-10 hidden items-center border-b border-border bg-surface px-7 py-3.5 md:flex wide:md:px-4 wide:md:py-1.5">
             <SidebarToggleButton />
             <div className="ms-auto flex items-center gap-2.5">
               <LanguageToggleButton />
@@ -150,9 +150,7 @@ export async function AppShell({
             </div>
           </header>
 
-          {/* A page that needs the full width (the ticket inbox) renders a
-              data-wide element. */}
-          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 has-[[data-wide]]:max-w-none md:px-8 md:py-8">
+          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-8 md:py-8 wide:max-w-none wide:md:min-h-0 wide:md:p-0">
             {children}
           </main>
         </div>

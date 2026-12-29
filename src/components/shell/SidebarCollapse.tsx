@@ -4,16 +4,23 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 const SidebarCollapseContext = createContext<{
   collapsed: boolean;
+  // Full-window pages (data-wide) start with the menu as an icon strip.
+  railExpanded: boolean;
   toggle: () => void;
 } | null>(null);
 
 export function SidebarCollapseProvider({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
 
-  const toggle = () => setCollapsed((prev) => !prev);
+  const [railExpanded, setRailExpanded] = useState(false);
+
+  const toggle = () =>
+    document.querySelector("[data-wide]")
+      ? setRailExpanded((prev) => !prev)
+      : setCollapsed((prev) => !prev);
 
   return (
-    <SidebarCollapseContext.Provider value={{ collapsed, toggle }}>
+    <SidebarCollapseContext.Provider value={{ collapsed, railExpanded, toggle }}>
       {children}
     </SidebarCollapseContext.Provider>
   );
@@ -30,15 +37,16 @@ function useSidebarCollapse() {
 }
 
 export function CollapsibleSidebar({ children }: { children: ReactNode }) {
-  const { collapsed } = useSidebarCollapse();
+  const { collapsed, railExpanded } = useSidebarCollapse();
 
   return (
     <aside
+      data-rail={railExpanded ? undefined : ""}
       className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-surface transition-[width] duration-200 md:flex ${
         collapsed
           ? "md:w-0 md:overflow-hidden md:border-e-0"
           : "md:w-64 md:border-e md:border-border"
-      }`}
+      } wide:md:border-e wide:md:border-border ${railExpanded ? "wide:md:w-64" : "wide:md:w-16"}`}
     >
       {children}
     </aside>
@@ -46,7 +54,7 @@ export function CollapsibleSidebar({ children }: { children: ReactNode }) {
 }
 
 export function SidebarToggleButton() {
-  const { collapsed, toggle } = useSidebarCollapse();
+  const { toggle } = useSidebarCollapse();
 
   return (
     <button
@@ -67,9 +75,6 @@ export function SidebarToggleButton() {
         <rect x="3" y="3" width="18" height="18" rx="2"></rect>
         <line x1="9" y1="3" x2="9" y2="21"></line>
       </svg>
-      <span className="sr-only">
-        {collapsed ? "Show menu" : "Hide menu"}
-      </span>
     </button>
   );
 }

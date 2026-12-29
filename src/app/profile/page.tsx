@@ -27,7 +27,7 @@ export default async function ProfilePage() {
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "role, company_id, full_name, locale, auto_refresh_enabled, auto_refresh_interval_minutes",
+      "role, company_id, full_name, locale, auto_refresh_enabled, auto_refresh_interval_minutes, ticket_view",
     )
     .eq("id", user.id)
     .single();
@@ -90,6 +90,8 @@ export default async function ProfilePage() {
           locale={profile.locale}
           autoRefreshEnabled={profile.auto_refresh_enabled}
           autoRefreshIntervalMinutes={profile.auto_refresh_interval_minutes}
+          // Super admins have no tickets page to choose a view for.
+          ticketView={profile.company_id ? profile.ticket_view : null}
         />
 
         {company?.badges_enabled && (

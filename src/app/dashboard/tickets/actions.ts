@@ -13,7 +13,6 @@ import { localDateStringToUtcISO } from "@/lib/timezone";
 import { attachmentStorageKey } from "@/lib/ticketIngestion";
 import { sendSurveyInvitation } from "@/lib/survey";
 import { awardMilestoneBadges } from "@/lib/badges";
-import { setTicketViewCookie } from "@/lib/ticketView";
 
 // The inbox view shows the ticket inside /dashboard/tickets, next to a list
 // and counts that the same change can affect.
@@ -109,11 +108,6 @@ async function assignTicket(
   }
 
   return null;
-}
-
-export async function switchTicketView(formData: FormData) {
-  await setTicketViewCookie(formData.get("view") === "inbox" ? "inbox" : "table");
-  redirect("/dashboard/tickets");
 }
 
 export async function createTicket(_prevState: unknown, formData: FormData) {

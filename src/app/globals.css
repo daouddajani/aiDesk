@@ -46,6 +46,12 @@
    respond to a .dark class on <html>, set server-side from a cookie. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A page that takes over the whole window (the ticket inbox) renders a
+   data-wide element: `wide:` styles the app shell around it, and `rail:` the
+   inside of the sidebar while it is reduced to icons. */
+@custom-variant wide (&:is(.app-shell:has([data-wide]), .app-shell:has([data-wide]) *));
+@custom-variant rail (&:is(.app-shell:has([data-wide]) [data-rail] *));
+
 .dark {
   --color-bg: #0d1220;
   --color-surface: #161c2e;

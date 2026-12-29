@@ -22,7 +22,7 @@ export const getCurrentProfile = cache(async () => {
   const { data } = await supabase
     .from("profiles")
     .select(
-      "role, company_id, full_name, disabled, auto_refresh_enabled, auto_refresh_interval_minutes",
+      "role, company_id, full_name, disabled, auto_refresh_enabled, auto_refresh_interval_minutes, ticket_view",
     )
     .eq("id", user.id)
     .single();

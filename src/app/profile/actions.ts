@@ -29,6 +29,12 @@ export async function updateProfile(_prevState: unknown, formData: FormData) {
     ? Math.min(60, Math.max(1, Math.round(rawInterval)))
     : 5;
 
+  // Absent for super admins, whose form doesn't have the field.
+  const ticketView = formData.get("ticketView");
+  if (ticketView !== null && ticketView !== "table" && ticketView !== "inbox") {
+    return { error: t("updateFailed") };
+  }
+
   const { error } = await supabase
     .from("profiles")
     .update({
@@ -36,6 +42,7 @@ export async function updateProfile(_prevState: unknown, formData: FormData) {
       locale: language,
       auto_refresh_enabled: autoRefreshEnabled,
       auto_refresh_interval_minutes: autoRefreshIntervalMinutes,
+      ...(ticketView && { ticket_view: ticketView }),
     })
     .eq("id", user.id);
 

@@ -10,11 +10,13 @@ export function ProfileForm({
   locale,
   autoRefreshEnabled,
   autoRefreshIntervalMinutes,
+  ticketView,
 }: {
   fullName: string | null;
   locale: string;
   autoRefreshEnabled: boolean;
   autoRefreshIntervalMinutes: number;
+  ticketView: string | null;
 }) {
   const t = useTranslations("profile");
   const [state, formAction] = useActionState(updateProfile, undefined);
@@ -53,6 +55,23 @@ export function ProfileForm({
           <option value="ar">{t("languageArabic")}</option>
         </select>
       </div>
+
+      {ticketView && (
+        <div className="space-y-1">
+          <label htmlFor="ticketView" className="text-sm">
+            {t("ticketView")}
+          </label>
+          <select
+            id="ticketView"
+            name="ticketView"
+            defaultValue={ticketView}
+            className="w-full rounded-[10px] border border-border bg-surface-alt px-3.5 py-2.5 text-[13.5px] text-ink"
+          >
+            <option value="table">{t("ticketViewTable")}</option>
+            <option value="inbox">{t("ticketViewInbox")}</option>
+          </select>
+        </div>
+      )}
 
       <div className="space-y-2">
         <label className="flex items-center gap-2.5 text-sm">

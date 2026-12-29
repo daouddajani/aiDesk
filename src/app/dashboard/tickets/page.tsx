@@ -18,10 +18,8 @@ import { TicketPagination } from "@/components/TicketPagination";
 import { TicketsRefreshButton } from "@/components/TicketsRefreshButton";
 import { TicketsAutoRefresh } from "@/components/TicketsAutoRefresh";
 import { companyTicketsQuery } from "@/lib/ticketQuery";
-import { getTicketViewCookie } from "@/lib/ticketView";
 import { NewTicketForm } from "./NewTicketForm";
 import { TicketInbox } from "./TicketInbox";
-import { ViewSwitch } from "./ViewSwitch";
 import { STATUS_BADGE_CLASSES } from "@/lib/companyTheme";
 
 const STATUS_VALUES = ["new", "pending", "on_process", "closed"] as const;
@@ -118,33 +116,22 @@ export default async function TicketsListPage({
       />
     );
   });
-  const titleBar = (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="text-[22px] font-extrabold tracking-tight text-ink md:text-[27px]">
-        {t("dashboard.title")}
-      </h1>
-      <TicketsRefreshButton label={t("dashboard.refresh")} />
-      <span className="text-xs text-ink-sub">
-        {t("dashboard.lastRefreshed")}:{" "}
-        {formatDateTime(new Date().toISOString(), timezone)}
-      </span>
-      <TicketsAutoRefresh
-        enabled={profile.auto_refresh_enabled}
-        intervalMinutes={profile.auto_refresh_interval_minutes}
-      />
-      {/* A promise, so the ticket queries below don't wait for it. */}
-      {newTicketForm}
-    </div>
+  const lastRefreshed = `${t("dashboard.lastRefreshed")}: ${formatDateTime(
+    new Date().toISOString(),
+    timezone,
+  )}`;
+  const autoRefresh = (
+    <TicketsAutoRefresh
+      enabled={profile.auto_refresh_enabled}
+      intervalMinutes={profile.auto_refresh_interval_minutes}
+    />
   );
 
-  // A link with a folder in it is an inbox link, whatever this browser uses.
-  if (params.folder || (await getTicketViewCookie()) === "inbox") {
+  // A link with a folder in it is an inbox link, whatever the user's setting.
+  if (params.folder || profile.ticket_view === "inbox") {
     return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          {titleBar}
-          <ViewSwitch view="inbox" />
-        </div>
+      <>
+        {autoRefresh}
         <TicketInbox
           supabase={supabase}
           companyId={profile.company_id}
@@ -152,8 +139,15 @@ export default async function TicketsListPage({
           timezone={timezone}
           params={params}
           agentNames={agentNamesQuery}
+          newTicketForm={newTicketForm}
+          refreshButton={
+            <TicketsRefreshButton
+              label={t("dashboard.refresh")}
+              iconTitle={lastRefreshed}
+            />
+          }
         />
-      </div>
+      </>
     );
   }
 
@@ -270,10 +264,19 @@ export default async function TicketsListPage({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        {titleBar}
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[22px] font-extrabold tracking-tight text-ink md:text-[27px]">
+            {t("dashboard.title")}
+          </h1>
+          <TicketsRefreshButton label={t("dashboard.refresh")} />
+          <span className="text-xs text-ink-sub">
+            {lastRefreshed}
+          </span>
+          {autoRefresh}
+          {/* A promise, so the ticket queries below don't wait for it. */}
+          {newTicketForm}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ViewSwitch view="table" />
         <div className="flex items-center gap-1 rounded-[10px] border border-border bg-surface p-1">
           <Link
             href={hrefFor({ mine: "me" })}
@@ -295,7 +298,6 @@ export default async function TicketsListPage({
           >
             {t("dashboard.allTickets")}
           </Link>
-        </div>
         </div>
       </div>
 

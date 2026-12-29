@@ -4,7 +4,14 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "./Spinner";
 
-export function TicketsRefreshButton({ label }: { label: string }) {
+export function TicketsRefreshButton({
+  label,
+  iconTitle,
+}: {
+  label: string;
+  // Icon-only button, with this as its tooltip.
+  iconTitle?: string;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -13,8 +20,12 @@ export function TicketsRefreshButton({ label }: { label: string }) {
       type="button"
       disabled={isPending}
       aria-busy={isPending}
+      aria-label={iconTitle ? label : undefined}
+      title={iconTitle}
       onClick={() => startTransition(() => router.refresh())}
-      className="flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-surface-alt disabled:opacity-50"
+      className={`flex items-center gap-2 rounded-[10px] text-sm font-semibold text-ink transition-colors hover:bg-surface-alt disabled:opacity-50 ${
+        iconTitle ? "p-2" : "border border-border bg-surface px-3.5 py-2"
+      }`}
     >
       {isPending ? (
         <Spinner className="h-4 w-4" />
@@ -32,7 +43,7 @@ export function TicketsRefreshButton({ label }: { label: string }) {
           <path d="M21 3v6h-6"></path>
         </svg>
       )}
-      {label}
+      {!iconTitle && label}
     </button>
   );
 }

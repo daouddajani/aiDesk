@@ -10,6 +10,7 @@ import { getInitials } from "@/lib/initials";
 import { getAIProviderForCompany, type SuggestedAnswer } from "@/lib/ai";
 import { formatDuration } from "@/lib/duration";
 import { formatDateTime } from "@/lib/formatDate";
+import { textDir } from "@/lib/textDir";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
 import { TakeOwnershipButton } from "./TakeOwnershipButton";
 import { ReassignTicketForm } from "./ReassignTicketForm";
@@ -24,8 +25,7 @@ import { DeleteCommentButton } from "./DeleteCommentButton";
 import { STATUS_BADGE_CLASSES } from "@/lib/companyTheme";
 import { Spinner } from "@/components/Spinner";
 
-const CARD_SHADOW =
-  "shadow-card";
+const CARD_SHADOW = "shadow-card";
 
 // Renders a comment body, replacing "@[Name](agentId)" mention tokens with
 // a highlighted span (the name is re-resolved live via agentNameById so a
@@ -82,7 +82,10 @@ async function SuggestedAnswers({
 }) {
   let suggestedAnswers: SuggestedAnswer[] = [];
   try {
-    const aiProvider = await getAIProviderForCompany(createAdminClient(), companyId);
+    const aiProvider = await getAIProviderForCompany(
+      createAdminClient(),
+      companyId,
+    );
     if (aiProvider) {
       suggestedAnswers = await aiProvider.suggestAnswer(
         await createClient(),
@@ -98,12 +101,16 @@ async function SuggestedAnswers({
   const t = await getTranslations();
   if (suggestedAnswers.length === 0) {
     return showEmpty ? (
-      <p className="text-[13px] text-ink-sub">{t("tickets.suggestedAnswers.none")}</p>
+      <p className="text-[13px] text-ink-sub">
+        {t("tickets.suggestedAnswers.none")}
+      </p>
     ) : null;
   }
 
   return (
-    <div className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}>
+    <div
+      className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}
+    >
       <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
         {t("tickets.suggestedAnswers.title")}
       </h2>
@@ -273,7 +280,9 @@ export async function TicketDetail({
   if (!ticket) {
     if (!isPane) notFound();
     return (
-      <p className="p-8 text-center text-sm text-ink-sub">{t("inbox.notFound")}</p>
+      <p className="p-8 text-center text-sm text-ink-sub">
+        {t("inbox.notFound")}
+      </p>
     );
   }
 
@@ -319,7 +328,9 @@ export async function TicketDetail({
           .from("attachments")
           .select("id, comment_id, filename, mime_type, size, storage_path")
           .in("comment_id", commentIds)
-      : Promise.resolve({ data: [] as (Attachment & { comment_id: string })[] }),
+      : Promise.resolve({
+          data: [] as (Attachment & { comment_id: string })[],
+        }),
     buildAgentNameMap(agents ?? []),
   ]);
 
@@ -330,7 +341,9 @@ export async function TicketDetail({
     ...(commentAttachments ?? []).map((a) => a.storage_path),
   ];
   const { data: signed } = allPaths.length
-    ? await supabase.storage.from("attachments").createSignedUrls(allPaths, 3600)
+    ? await supabase.storage
+        .from("attachments")
+        .createSignedUrls(allPaths, 3600)
     : { data: [] };
   const urlByPath = new Map(
     (signed ?? []).map((s) => [s.path, s.signedUrl ?? null] as const),
@@ -368,158 +381,170 @@ export async function TicketDetail({
     address: string;
   }[];
 
-  const main = (
+  const actions = (
     <>
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="text-[13px] text-ink-sub">
-                {ticket.sender_email}
+      {!ticket.archived_at && ticket.status !== "closed" && (
+        <>
+          <TakeOwnershipButton
+            ticketId={ticket.id}
+            disabled={ticket.assigned_agent_id === user.id}
+          />
+          <CloseTicketForm ticketId={ticket.id} />
+          <AddReminderForm ticketId={ticket.id} />
+        </>
+      )}
+      {!ticket.archived_at && ticket.status === "closed" && (
+        <ReopenTicketForm ticketId={ticket.id} />
+      )}
+      {!ticket.archived_at && profile.role === "company_admin" && (
+        <ArchiveTicketForm ticketId={ticket.id} />
+      )}
+    </>
+  );
+
+  const timer = (
+    <TicketTimer
+      ticketId={ticket.id}
+      isRunningForMe={Boolean(myRunningEntry)}
+      runningStartedAt={myRunningEntry?.started_at ?? null}
+      staticTotalSeconds={staticTotalSeconds}
+      canStart={ticket.status !== "closed"}
+    />
+  );
+
+  const pageHeader = (
+    <>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-[13px] text-ink-sub">{ticket.sender_email}</div>
+          <h1 className="mt-1 text-[21px] font-extrabold text-ink">
+            {ticket.subject}
+          </h1>
+          {watcherEmails.length > 0 && (
+            <div className="mt-1 text-[12px] text-ink-sub">
+              {t("tickets.watchers")}{" "}
+              {watcherEmails.map((w) => w.address).join(", ")}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      </div>
+
+      <div className="mb-5">{timer}</div>
+    </>
+  );
+
+  const thread = (
+    <>
+      <div
+        dir={isPane ? textDir(ticket.description ?? "") : undefined}
+        className={`mb-6 text-[13.5px] leading-relaxed whitespace-pre-wrap text-ink ${
+          isPane ? "" : "rounded-xl bg-surface-alt p-4"
+        }`}
+      >
+        {ticket.description}
+      </div>
+
+      {ticketAttachmentLinks.length > 0 && (
+        <div className="mb-6 space-y-1.5">
+          <h2 className="text-[13px] font-bold text-ink-sub">
+            {t("tickets.attachments")}
+          </h2>
+          <ul className="space-y-1 text-sm">
+            {ticketAttachmentLinks.map((a) => (
+              <li key={a.id}>
+                <AttachmentPreview
+                  filename={a.filename}
+                  url={a.url}
+                  mimeType={a.mime_type}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {ticket.status === "closed" && ticket.solution_text && (
+        <div className="mb-6 rounded-xl bg-success-soft p-4 text-[13.5px] text-ink">
+          <span className="font-bold text-success">
+            {t("tickets.solution")}{" "}
+          </span>
+          {ticket.solution_text}
+        </div>
+      )}
+
+      <h2 className="mb-3.5 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
+        {t("tickets.activity")}
+      </h2>
+      <div className="space-y-4">
+        {(comments ?? []).map((comment) => {
+          const authorName = comment.author_id
+            ? (agentNameById.get(comment.author_id) ?? t("common.unnamed"))
+            : (comment.external_author_name ??
+              comment.external_author_email ??
+              ticket.sender_email);
+          return (
+            <div key={comment.id} className="flex gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-ink-sub text-[11px] font-bold text-white">
+                {getInitials(authorName)}
               </div>
-              <h1 className="mt-1 text-[21px] font-extrabold text-ink">
-                {ticket.subject}
-              </h1>
-              {watcherEmails.length > 0 && (
-                <div className="mt-1 text-[12px] text-ink-sub">
-                  {t("tickets.watchers")}{" "}
-                  {watcherEmails.map((w) => w.address).join(", ")}
+              <div
+                className={`flex-1 rounded-xl p-3.5 text-[13.5px] ${
+                  comment.is_internal ? "bg-warning-soft" : "bg-surface-alt"
+                }`}
+              >
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-sub">
+                  <span>
+                    <b className="text-ink">{authorName}</b>
+                    {comment.is_internal
+                      ? ` · ${t("tickets.internalNoteTag")}`
+                      : ""}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {formatDateTime(comment.created_at, timezone)}
+                    {profile.role === "company_admin" && (
+                      <DeleteCommentButton
+                        ticketId={ticket.id}
+                        commentId={comment.id}
+                      />
+                    )}
+                  </span>
                 </div>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {!ticket.archived_at && ticket.status !== "closed" && (
-                <>
-                  <TakeOwnershipButton
-                    ticketId={ticket.id}
-                    disabled={ticket.assigned_agent_id === user.id}
-                  />
-                  <CloseTicketForm ticketId={ticket.id} />
-                  <AddReminderForm ticketId={ticket.id} />
-                </>
-              )}
-              {!ticket.archived_at && ticket.status === "closed" && (
-                <ReopenTicketForm ticketId={ticket.id} />
-              )}
-              {!ticket.archived_at && profile.role === "company_admin" && (
-                <ArchiveTicketForm ticketId={ticket.id} />
-              )}
-            </div>
-          </div>
-
-          <div className="mb-5">
-            <TicketTimer
-              ticketId={ticket.id}
-              isRunningForMe={Boolean(myRunningEntry)}
-              runningStartedAt={myRunningEntry?.started_at ?? null}
-              staticTotalSeconds={staticTotalSeconds}
-              canStart={ticket.status !== "closed"}
-            />
-          </div>
-
-          <div className="mb-6 rounded-xl bg-surface-alt p-4 text-[13.5px] leading-relaxed whitespace-pre-wrap text-ink">
-            {ticket.description}
-          </div>
-
-          {ticketAttachmentLinks.length > 0 && (
-            <div className="mb-6 space-y-1.5">
-              <h2 className="text-[13px] font-bold text-ink-sub">
-                {t("tickets.attachments")}
-              </h2>
-              <ul className="space-y-1 text-sm">
-                {ticketAttachmentLinks.map((a) => (
-                  <li key={a.id}>
+                <p
+                  dir={isPane ? textDir(comment.body) : undefined}
+                  className="leading-relaxed whitespace-pre-wrap text-ink"
+                >
+                  {renderCommentBody(comment.body, agentNameById)}
+                </p>
+                {commentAttachmentsByCommentId.get(comment.id)?.map((a) => (
+                  <div key={a.filename} className="mt-2 text-xs">
                     <AttachmentPreview
                       filename={a.filename}
                       url={a.url}
-                      mimeType={a.mime_type}
+                      mimeType={a.mimeType}
                     />
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </div>
             </div>
-          )}
+          );
+        })}
+        {(comments ?? []).length === 0 && (
+          <p className="text-sm text-ink-sub">{t("tickets.noActivity")}</p>
+        )}
+      </div>
 
-          {ticket.status === "closed" && ticket.solution_text && (
-            <div className="mb-6 rounded-xl bg-success-soft p-4 text-[13.5px] text-ink">
-              <span className="font-bold text-success">
-                {t("tickets.solution")}{" "}
-              </span>
-              {ticket.solution_text}
-            </div>
-          )}
-
-          <h2 className="mb-3.5 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
-            {t("tickets.activity")}
-          </h2>
-          <div className="space-y-4">
-            {(comments ?? []).map((comment) => {
-              const authorName = comment.author_id
-                ? (agentNameById.get(comment.author_id) ?? t("common.unnamed"))
-                : (comment.external_author_name ??
-                  comment.external_author_email ??
-                  ticket.sender_email);
-              return (
-                <div key={comment.id} className="flex gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-ink-sub text-[11px] font-bold text-white">
-                    {getInitials(authorName)}
-                  </div>
-                  <div
-                    className={`flex-1 rounded-xl p-3.5 text-[13.5px] ${
-                      comment.is_internal
-                        ? "bg-warning-soft"
-                        : "bg-surface-alt"
-                    }`}
-                  >
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-sub">
-                      <span>
-                        <b className="text-ink">{authorName}</b>
-                        {comment.is_internal
-                          ? ` · ${t("tickets.internalNoteTag")}`
-                          : ""}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        {formatDateTime(comment.created_at, timezone)}
-                        {profile.role === "company_admin" && (
-                          <DeleteCommentButton
-                            ticketId={ticket.id}
-                            commentId={comment.id}
-                          />
-                        )}
-                      </span>
-                    </div>
-                    <p className="leading-relaxed whitespace-pre-wrap text-ink">
-                      {renderCommentBody(comment.body, agentNameById)}
-                    </p>
-                    {commentAttachmentsByCommentId
-                      .get(comment.id)
-                      ?.map((a) => (
-                        <div key={a.filename} className="mt-2 text-xs">
-                          <AttachmentPreview
-                            filename={a.filename}
-                            url={a.url}
-                            mimeType={a.mimeType}
-                          />
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              );
-            })}
-            {(comments ?? []).length === 0 && (
-              <p className="text-sm text-ink-sub">{t("tickets.noActivity")}</p>
-            )}
-          </div>
-
-          <div className="mt-6">
-            <CommentForm
-              ticketId={ticket.id}
-              agentOptions={(agents ?? [])
-                .filter((a) => !a.disabled)
-                .map((a) => ({
-                  id: a.id,
-                  name: agentNameById.get(a.id) ?? t("common.unnamed"),
-                }))}
-            />
-          </div>
+      <div className="mt-6">
+        <CommentForm
+          ticketId={ticket.id}
+          agentOptions={(agents ?? [])
+            .filter((a) => !a.disabled)
+            .map((a) => ({
+              id: a.id,
+              name: agentNameById.get(a.id) ?? t("common.unnamed"),
+            }))}
+        />
+      </div>
     </>
   );
 
@@ -539,147 +564,198 @@ export async function TicketDetail({
   );
 
   const metaCard = (
-        <div className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}>
-          <MetaRow label={t("dashboard.table.status")}>
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE_CLASSES[ticket.status]}`}
-            >
-              {t(`status.${ticket.status}`)}
-            </span>
-            {ticket.archived_at && (
-              <span className="ms-2 inline-flex items-center rounded-full bg-danger-soft px-2.5 py-1 text-xs font-semibold text-danger">
-                {t("tickets.archivedBadge")}
-              </span>
-            )}
-          </MetaRow>
-          <MetaRow label={t("dashboard.table.assignedTo")}>
-            {ticket.assigned_agent_id
-              ? (agentNameById.get(ticket.assigned_agent_id) ?? "—")
-              : t("tickets.unassigned")}
-          </MetaRow>
-          {ticket.status !== "closed" && (
-            <div className="pb-2">
-              <ReassignTicketForm
-                ticketId={ticket.id}
-                currentAgentId={ticket.assigned_agent_id}
-                agentOptions={(agents ?? [])
-                  .filter((a) => !a.disabled)
-                  .map((a) => ({
-                    id: a.id,
-                    name: agentNameById.get(a.id) ?? t("common.unnamed"),
-                  }))}
-              />
-            </div>
-          )}
-          {profile.role === "company_admin" && (
-            <>
-              <div className="my-1.5 h-px bg-border" />
-              <MetaRow label={t("tickets.category.label")}>
-                {ticket.category ?? t("tickets.category.uncategorized")}
-              </MetaRow>
-              <div className="pb-2">
-                <EditCategoryForm ticketId={ticket.id} category={ticket.category} />
-              </div>
-            </>
-          )}
-          {!ticket.assigned_agent_id && ticket.ai_suggested_agent_id && (
-            <MetaRow label={t("tickets.aiSuggestedAgent")}>
-              {agentNameById.get(ticket.ai_suggested_agent_id) ?? "—"}
-            </MetaRow>
-          )}
-          <div className="my-1.5 h-px bg-border" />
-          <MetaRow label={t("dashboard.table.requester")}>
-            {ticket.sender_name ?? ticket.sender_email}
-          </MetaRow>
-          <MetaRow label={t("dashboard.table.received")}>
-            {formatDateTime(ticket.received_at, timezone)}
-          </MetaRow>
+    <div
+      className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}
+    >
+      <MetaRow label={t("dashboard.table.status")}>
+        <span
+          className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_BADGE_CLASSES[ticket.status]}`}
+        >
+          {t(`status.${ticket.status}`)}
+        </span>
+        {ticket.archived_at && (
+          <span className="ms-2 inline-flex items-center rounded-full bg-danger-soft px-2.5 py-1 text-xs font-semibold text-danger">
+            {t("tickets.archivedBadge")}
+          </span>
+        )}
+      </MetaRow>
+      <MetaRow label={t("dashboard.table.assignedTo")}>
+        {ticket.assigned_agent_id
+          ? (agentNameById.get(ticket.assigned_agent_id) ?? "—")
+          : t("tickets.unassigned")}
+      </MetaRow>
+      {ticket.status !== "closed" && (
+        <div className="pb-2">
+          <ReassignTicketForm
+            ticketId={ticket.id}
+            currentAgentId={ticket.assigned_agent_id}
+            agentOptions={(agents ?? [])
+              .filter((a) => !a.disabled)
+              .map((a) => ({
+                id: a.id,
+                name: agentNameById.get(a.id) ?? t("common.unnamed"),
+              }))}
+          />
         </div>
+      )}
+      {profile.role === "company_admin" && (
+        <>
+          <div className="my-1.5 h-px bg-border" />
+          <MetaRow label={t("tickets.category.label")}>
+            {ticket.category ?? t("tickets.category.uncategorized")}
+          </MetaRow>
+          <div className="pb-2">
+            <EditCategoryForm ticketId={ticket.id} category={ticket.category} />
+          </div>
+        </>
+      )}
+      {!ticket.assigned_agent_id && ticket.ai_suggested_agent_id && (
+        <MetaRow label={t("tickets.aiSuggestedAgent")}>
+          {agentNameById.get(ticket.ai_suggested_agent_id) ?? "—"}
+        </MetaRow>
+      )}
+      <div className="my-1.5 h-px bg-border" />
+      <MetaRow label={t("dashboard.table.requester")}>
+        {ticket.sender_name ?? ticket.sender_email}
+      </MetaRow>
+      <MetaRow label={t("dashboard.table.received")}>
+        {formatDateTime(ticket.received_at, timezone)}
+      </MetaRow>
+    </div>
   );
 
   const historyCards = (
     <>
-        {(assignmentLog ?? []).length > 0 && (
-          <div className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}>
-            <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
-              {t("tickets.assignmentHistory.title")}
-            </h2>
-            <div className="space-y-3">
-              {(assignmentLog ?? []).map((entry) => (
-                <div key={entry.id} className="text-[12.5px] leading-relaxed">
-                  <p className="text-ink">
-                    {t("tickets.assignmentHistory.entry", {
-                      changedBy:
-                        agentNameById.get(entry.changed_by) ??
-                        t("common.unnamed"),
-                      from: entry.previous_agent_id
-                        ? (agentNameById.get(entry.previous_agent_id) ??
-                          t("common.unnamed"))
-                        : t("tickets.unassigned"),
-                      to:
-                        agentNameById.get(entry.new_agent_id) ??
-                        t("common.unnamed"),
-                    })}
-                  </p>
-                  <p className="text-ink-sub">
-                    {formatDateTime(entry.created_at, timezone)}
-                  </p>
-                </div>
-              ))}
-            </div>
+      {(assignmentLog ?? []).length > 0 && (
+        <div
+          className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}
+        >
+          <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
+            {t("tickets.assignmentHistory.title")}
+          </h2>
+          <div className="space-y-3">
+            {(assignmentLog ?? []).map((entry) => (
+              <div key={entry.id} className="text-[12.5px] leading-relaxed">
+                <p className="text-ink">
+                  {t("tickets.assignmentHistory.entry", {
+                    changedBy:
+                      agentNameById.get(entry.changed_by) ??
+                      t("common.unnamed"),
+                    from: entry.previous_agent_id
+                      ? (agentNameById.get(entry.previous_agent_id) ??
+                        t("common.unnamed"))
+                      : t("tickets.unassigned"),
+                    to:
+                      agentNameById.get(entry.new_agent_id) ??
+                      t("common.unnamed"),
+                  })}
+                </p>
+                <p className="text-ink-sub">
+                  {formatDateTime(entry.created_at, timezone)}
+                </p>
+              </div>
+            ))}
           </div>
-        )}
+        </div>
+      )}
 
-        {timeByAgent.length > 0 && (
-          <div className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}>
-            <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
-              {t("tickets.timeDetails.title")}
-            </h2>
-            <div className="space-y-2">
-              {timeByAgent.map((row) => (
-                <div
-                  key={row.agentId}
-                  className="flex items-center justify-between text-[13px]"
-                >
-                  <span className="text-ink">{row.name}</span>
-                  <span className="font-semibold text-ink-sub">
-                    {formatDuration(row.seconds)}
-                  </span>
-                </div>
-              ))}
-            </div>
+      {timeByAgent.length > 0 && (
+        <div
+          className={`rounded-2xl border border-border bg-surface p-5 ${CARD_SHADOW}`}
+        >
+          <h2 className="mb-3 text-[13px] font-extrabold tracking-wide text-ink-sub uppercase">
+            {t("tickets.timeDetails.title")}
+          </h2>
+          <div className="space-y-2">
+            {timeByAgent.map((row) => (
+              <div
+                key={row.agentId}
+                className="flex items-center justify-between text-[13px]"
+              >
+                <span className="text-ink">{row.name}</span>
+                <span className="font-semibold text-ink-sub">
+                  {formatDuration(row.seconds)}
+                </span>
+              </div>
+            ))}
           </div>
-        )}
+        </div>
+      )}
     </>
   );
 
   if (isPane) {
     return (
-      <div className="space-y-6 p-5">
-        <div>{main}</div>
-        {ticket.status !== "closed" &&
-          (suggest
-            ? suggestions
-            : suggestHref && (
-                <Link
-                  href={suggestHref}
-                  scroll={false}
-                  prefetch={false}
-                  className="inline-block text-[13px] font-bold text-primary hover:underline"
-                >
-                  {t("inbox.showSuggestions")}
-                </Link>
-              ))}
-        <details className="group border-t border-border pt-4">
-          <summary className="cursor-pointer text-[13.5px] font-bold text-ink">
-            {t("inbox.details")}
-          </summary>
-          <div className="mt-4 flex flex-col gap-5">
-            {metaCard}
-            {historyCards}
-          </div>
-        </details>
-      </div>
+      <>
+        {/* Sizes only the trigger buttons, not the ones inside their dialogs. */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface-alt px-5 py-2 [&>button]:px-3 [&>button]:py-1.5 [&>button]:text-[13px] [&>form>button]:px-3 [&>form>button]:py-1.5 [&>form>button]:text-[13px]">
+          {actions}
+          <Link
+            href={`/dashboard/tickets/${ticket.id}`}
+            prefetch={false}
+            className="ms-auto text-[13px] font-bold text-primary hover:underline"
+          >
+            {t("inbox.openFull")}
+          </Link>
+        </div>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
+          <header className="space-y-4 border-b border-border pb-4">
+            <h2 className="text-[19px] font-extrabold text-ink">
+              <bdi dir={textDir(ticket.subject)}>{ticket.subject}</bdi>
+            </h2>
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-white">
+                {getInitials(ticket.sender_name ?? ticket.sender_email)}
+              </div>
+              <div className="min-w-48 flex-1 text-[13px] text-ink-sub">
+                <p className="text-sm font-bold text-ink">
+                  <bdi>{ticket.sender_name ?? ticket.sender_email}</bdi>
+                </p>
+                {ticket.sender_name && (
+                  <p className="break-words">
+                    <bdi>{ticket.sender_email}</bdi>
+                  </p>
+                )}
+                {watcherEmails.length > 0 && (
+                  <p className="text-xs break-words">
+                    {t("tickets.watchers")}{" "}
+                    <bdi>{watcherEmails.map((w) => w.address).join(", ")}</bdi>
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 @2xl:items-end">
+                <bdi className="text-xs text-ink-sub">
+                  {formatDateTime(ticket.received_at, timezone)}
+                </bdi>
+                {timer}
+              </div>
+            </div>
+          </header>
+          <div>{thread}</div>
+          {ticket.status !== "closed" &&
+            (suggest
+              ? suggestions
+              : suggestHref && (
+                  <Link
+                    href={suggestHref}
+                    scroll={false}
+                    prefetch={false}
+                    className="inline-block text-[13px] font-bold text-primary hover:underline"
+                  >
+                    {t("inbox.showSuggestions")}
+                  </Link>
+                ))}
+          <details className="group border-t border-border pt-4">
+            <summary className="cursor-pointer text-[13.5px] font-bold text-ink">
+              {t("inbox.details")}
+            </summary>
+            <div className="mt-4 flex flex-col gap-5">
+              {metaCard}
+              {historyCards}
+            </div>
+          </details>
+        </div>
+      </>
     );
   }
 
@@ -693,8 +769,11 @@ export async function TicketDetail({
       </Link>
 
       <div className="grid items-start gap-5 lg:grid-cols-[1.7fr_1fr]">
-        <div className={`rounded-2xl border border-border bg-surface p-6 ${CARD_SHADOW}`}>
-          {main}
+        <div
+          className={`rounded-2xl border border-border bg-surface p-6 ${CARD_SHADOW}`}
+        >
+          {pageHeader}
+          {thread}
         </div>
         <div className="flex flex-col gap-5">
           {metaCard}

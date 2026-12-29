@@ -119,7 +119,7 @@ export function CommentForm({
     <form
       ref={formRef}
       action={formAction}
-      className="grid gap-3 rounded-xl border border-border bg-surface-alt p-4"
+      className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border border-border bg-surface-alt p-4"
     >
       <input type="hidden" name="ticketId" value={ticketId} />
       <label htmlFor="comment-body" className="sr-only">
@@ -181,7 +181,7 @@ export function CommentForm({
         <input
           type="file"
           name="attachment"
-          className="text-[13px] text-ink-sub"
+          className="max-w-full text-[13px] text-ink-sub"
         />
       </div>
 
