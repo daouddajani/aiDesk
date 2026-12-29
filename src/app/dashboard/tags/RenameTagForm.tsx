@@ -36,7 +36,7 @@ export function RenameTagForm({
       </button>
       <dialog
         ref={dialogRef}
-        className="m-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 text-ink backdrop:bg-black/40"
+        className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 text-ink backdrop:bg-black/40"
       >
         <form action={formAction} className="grid gap-4">
           <h2 className="font-extrabold text-ink">{t("title", { tag })}</h2>
