@@ -8,11 +8,20 @@ import { fetchAllRows } from "@/lib/supabaseRows";
 import { TicketPagination } from "@/components/TicketPagination";
 import { loadCompanyTags } from "@/lib/companyTags";
 import { tagKey } from "@/lib/ai/tagLearning";
+import { companyTicketsQuery } from "@/lib/ticketQuery";
+import { BulkTagForm } from "./BulkTagForm";
 import { RenameTagForm } from "./RenameTagForm";
 import { EditCategoryForm } from "../tickets/[id]/EditCategoryForm";
 
 // Sentinel filter value for tickets with no category at all.
 const UNCATEGORIZED = "__none";
+
+type TagRow = {
+  id: string;
+  subject: string;
+  category: string | null;
+  category_confirmed_at: string | null;
+};
 
 // Same case/whitespace normalization the Reports page groups categories by,
 // so "Billing" and "billing " are one tag here too.
@@ -23,12 +32,14 @@ function ticketTagKey(category: string | null) {
 function buildHref(params: {
   tag?: string;
   unconfirmed?: string;
+  q?: string;
   page?: string;
   pageSize?: string;
 }) {
   const query = new URLSearchParams();
   if (params.tag) query.set("tag", params.tag);
   if (params.unconfirmed) query.set("unconfirmed", params.unconfirmed);
+  if (params.q) query.set("q", params.q);
   if (params.page) query.set("page", params.page);
   if (params.pageSize) query.set("pageSize", params.pageSize);
   const qs = query.toString();
@@ -41,6 +52,7 @@ export default async function TagsPage({
   searchParams: Promise<{
     tag?: string;
     unconfirmed?: string;
+    q?: string;
     page?: string;
     pageSize?: string;
   }>;
@@ -64,20 +76,17 @@ export default async function TagsPage({
   const companyId = profile.company_id;
   const [companyTags, allTickets] = await Promise.all([
     loadCompanyTags(supabase, companyId),
-    fetchAllRows<{
-      id: string;
-      subject: string;
-      category: string | null;
-      category_confirmed_at: string | null;
-    }>((rangeFrom, rangeTo) =>
-      supabase
-        .from("tickets")
-        .select("id, subject, category, category_confirmed_at")
-        .eq("company_id", companyId)
-        .is("archived_at", null)
+    fetchAllRows<TagRow>((rangeFrom, rangeTo) =>
+      companyTicketsQuery(
+        supabase,
+        companyId,
+        "id, subject, category, category_confirmed_at",
+        { search: params.q },
+      )
         .order("received_at", { ascending: false })
         .order("id", { ascending: false })
-        .range(rangeFrom, rangeTo),
+        .range(rangeFrom, rangeTo)
+        .returns<TagRow[]>(),
     ),
   ]);
 
@@ -110,7 +119,20 @@ export default async function TagsPage({
           <input type="hidden" name="pageSize" value={params.pageSize} />
         )}
         <div className="space-y-1">
-          <label htmlFor="tag" className="text-xs font-semibold text-ink-sub">
+          <label htmlFor="q" className="block text-xs font-semibold text-ink-sub">
+            {t("tagsPage.searchLabel")}
+          </label>
+          <input
+            id="q"
+            type="search"
+            name="q"
+            defaultValue={params.q ?? ""}
+            placeholder={t("tagsPage.searchPlaceholder")}
+            className="w-56 rounded-[10px] border border-border bg-surface px-2.5 py-1.5 text-sm text-ink"
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="tag" className="block text-xs font-semibold text-ink-sub">
             {t("tagsPage.filterLabel")}
           </label>
           <select
@@ -160,81 +182,109 @@ export default async function TagsPage({
         ))}
       </datalist>
 
-      <div className="rounded-2xl border border-border bg-surface p-0 shadow-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-start text-[13.5px]">
-            <thead>
-              <tr className="divide-x divide-border border-b border-border">
-                <th className="px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase">
-                  {t("tagsPage.table.subject")}
-                </th>
-                <th className="w-[40%] px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase">
-                  {t("tagsPage.table.tag")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageTickets.map((ticket) => (
-                <tr
-                  key={ticket.id}
-                  className="divide-x divide-border border-b border-border last:border-0"
-                >
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={`/dashboard/tickets/${ticket.id}`}
-                      className="font-medium text-ink hover:text-link-hover"
-                    >
-                      {ticket.subject}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {/* key resets the uncontrolled input when the saved value changes */}
-                    <EditCategoryForm
-                      key={ticket.category ?? ""}
-                      ticketId={ticket.id}
-                      category={ticket.category}
-                      confirmed={Boolean(ticket.category_confirmed_at)}
-                      tagListId="company-tags"
+      {/* key: a selection must never carry over to another list of tickets */}
+      <BulkTagForm
+        key={JSON.stringify([params.q, params.tag, params.unconfirmed, page, pageSize])}
+      >
+        <div className="rounded-2xl border border-border bg-surface p-0 shadow-card">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-start text-[13.5px]">
+              <thead>
+                <tr className="divide-x divide-border border-b border-border">
+                  <th className="w-12 px-4 py-2.5 text-center">
+                    <input
+                      type="checkbox"
+                      data-select-all
+                      aria-label={t("tagsPage.bulk.selectAll")}
+                      disabled={pageTickets.length === 0}
+                      className="h-4 w-4 align-middle"
                     />
-                  </td>
+                  </th>
+                  <th className="px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase">
+                    {t("tagsPage.table.subject")}
+                  </th>
+                  <th className="w-[40%] px-4 py-2.5 text-[11.5px] font-bold tracking-wide text-ink-sub uppercase">
+                    {t("tagsPage.table.tag")}
+                  </th>
                 </tr>
-              ))}
-              {pageTickets.length === 0 && (
-                <tr>
-                  <td colSpan={2} className="px-4 py-8 text-center text-ink-sub">
-                    {t("tagsPage.noTickets")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pageTickets.map((ticket) => (
+                  <tr
+                    key={ticket.id}
+                    className="divide-x divide-border border-b border-border last:border-0"
+                  >
+                    <td className="px-4 py-2.5 text-center">
+                      <input
+                        type="checkbox"
+                        form="bulk-tag"
+                        name="ticketId"
+                        value={ticket.id}
+                        aria-label={t("tagsPage.bulk.selectOne", {
+                          subject: ticket.subject,
+                        })}
+                        className="h-4 w-4 align-middle"
+                      />
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Link
+                        href={`/dashboard/tickets/${ticket.id}`}
+                        className="font-medium text-ink hover:text-link-hover"
+                      >
+                        {ticket.subject}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {/* key resets the uncontrolled input when the saved value changes */}
+                      <EditCategoryForm
+                        key={ticket.category ?? ""}
+                        ticketId={ticket.id}
+                        category={ticket.category}
+                        confirmed={Boolean(ticket.category_confirmed_at)}
+                        tagListId="company-tags"
+                      />
+                    </td>
+                  </tr>
+                ))}
+                {pageTickets.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-4 py-8 text-center text-ink-sub">
+                      {t("tagsPage.noTickets")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <TicketPagination
+            t={t}
+            page={page}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            from={start + 1}
+            to={end}
+            total={tickets.length}
+            buildPageHref={(p) =>
+              buildHref({
+                tag: params.tag,
+                unconfirmed: params.unconfirmed,
+                q: params.q,
+                pageSize: params.pageSize,
+                page: String(p),
+              })
+            }
+            buildPageSizeHref={(s) =>
+              buildHref({
+                tag: params.tag,
+                unconfirmed: params.unconfirmed,
+                q: params.q,
+                pageSize: String(s),
+                page: "1",
+              })
+            }
+          />
         </div>
-        <TicketPagination
-          t={t}
-          page={page}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          from={start + 1}
-          to={end}
-          total={tickets.length}
-          buildPageHref={(p) =>
-            buildHref({
-              tag: params.tag,
-              unconfirmed: params.unconfirmed,
-              pageSize: params.pageSize,
-              page: String(p),
-            })
-          }
-          buildPageSizeHref={(s) =>
-            buildHref({
-              tag: params.tag,
-              unconfirmed: params.unconfirmed,
-              pageSize: String(s),
-              page: "1",
-            })
-          }
-        />
-      </div>
+      </BulkTagForm>
     </div>
   );
 }

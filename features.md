@@ -35,7 +35,7 @@ Customers never need an account, a portal or a password. Everything works by ema
 - **Internal notes** are visible to the team only and never emailed to the customer.
 - **@mention a teammate** in a note to pull them in. They are notified instantly.
 - **A full activity feed** shows every reply, note, customer response, reopen and archive in one timeline.
-- **Categories and tags** keep tickets organized and searchable. Admins can rename a tag on all its tickets at once, or merge two tags that mean the same thing.
+- **Categories and tags** keep tickets organized and searchable. Admins can search for similar tickets and tag them all in one go, rename a tag on all its tickets at once, or merge two tags that mean the same thing.
 - **Suggested past solutions** (AI): similar tickets that were already solved, with their solutions, shown right on the ticket.
 
 ### Staying on top of the work

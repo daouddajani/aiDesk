@@ -748,6 +748,18 @@ export async function archiveTicket(_prevState: unknown, formData: FormData) {
   return { success: true };
 }
 
+// Same 100-char cap the AI classifier applies, and the existing spelling when
+// the company already uses this tag.
+async function cleanTag(
+  ctx: NonNullable<Awaited<ReturnType<typeof requireCompanyAdmin>>>,
+  raw: FormDataEntryValue | null,
+): Promise<string | null> {
+  const tag = String(raw ?? "").trim().slice(0, 100);
+  if (!tag) return null;
+  const tags = await loadCompanyTags(ctx.supabase, ctx.companyId).catch(() => []);
+  return canonicalTag(tag, tags.map((row) => row.tag));
+}
+
 export async function updateTicketCategory(
   _prevState: unknown,
   formData: FormData,
@@ -759,13 +771,7 @@ export async function updateTicketCategory(
   const ticketId = String(formData.get("ticketId") ?? "");
   if (!ticketId) return { error: t("ticketMissing") };
 
-  const raw = String(formData.get("category") ?? "").trim();
-  // Same 100-char cap the AI classifier applies when it first sets this.
-  let category = raw ? raw.slice(0, 100) : null;
-  if (category) {
-    const tags = await loadCompanyTags(ctx.supabase, ctx.companyId).catch(() => []);
-    category = canonicalTag(category, tags.map((row) => row.tag));
-  }
+  const category = await cleanTag(ctx, formData.get("category"));
 
   const { error } = await ctx.supabase
     .from("tickets")
@@ -782,6 +788,44 @@ export async function updateTicketCategory(
   revalidateTicket(ticketId);
   revalidatePath("/dashboard/tags");
   return { success: true };
+}
+
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// The largest page size on /dashboard/tags.
+const MAX_BULK_TICKETS = 100;
+
+// Gives one tag to every selected ticket, confirming it like a single save.
+export async function tagTickets(
+  formData: FormData,
+): Promise<{ error: string } | { error?: undefined; count: number }> {
+  const t = await getTranslations("tagsPage.bulk.errors");
+  const ctx = await requireCompanyAdmin();
+  if (!ctx) return { error: t("unauthorized") };
+
+  const ids = [...new Set(formData.getAll("ticketId").map(String))];
+  if (
+    ids.length === 0 ||
+    ids.length > MAX_BULK_TICKETS ||
+    !ids.every((id) => UUID_RE.test(id))
+  ) {
+    return { error: t("selectionInvalid") };
+  }
+
+  const category = await cleanTag(ctx, formData.get("category"));
+  if (!category) return { error: t("tagRequired") };
+
+  const { data, error } = await ctx.supabase
+    .from("tickets")
+    .update({ category, category_confirmed_at: new Date().toISOString() })
+    .in("id", ids)
+    .eq("company_id", ctx.companyId)
+    .is("archived_at", null)
+    .select("id");
+  if (error || !data?.length) return { error: t("failed") };
+
+  revalidatePath("/dashboard/tags");
+  revalidatePath("/dashboard/tickets", "layout");
+  return { count: data.length };
 }
 
 // Renames a tag on every ticket that has it; naming another existing tag

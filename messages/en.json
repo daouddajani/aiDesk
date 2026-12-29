@@ -725,7 +725,7 @@
       "subject": "Subject",
       "tag": "Tag"
     },
-    "noTickets": "No tickets match this tag.",
+    "noTickets": "No tickets match.",
     "description": "The AI tags new emails using these tags and learns from the ones you confirm (✓). Press Save on a ticket to confirm its tag, even if it's already right.",
     "unconfirmedOnly": "Unconfirmed only",
     "rename": {
@@ -740,6 +740,22 @@
         "unauthorized": "Not authorized.",
         "nameRequired": "Enter the new name.",
         "failed": "Could not rename the tag. Please try again."
+      }
+    },
+    "searchLabel": "Search",
+    "searchPlaceholder": "Subject, name, or email...",
+    "bulk": {
+      "selectAll": "Select all tickets on this page",
+      "selectOne": "Select “{subject}”",
+      "selected": "{count} selected",
+      "tagLabel": "Tag for the selected tickets",
+      "submit": "{count, plural, one {Apply to # ticket} other {Apply to # tickets}}",
+      "done": "{count, plural, one {Tag saved on # ticket.} other {Tag saved on # tickets.}}",
+      "errors": {
+        "unauthorized": "Not authorized.",
+        "tagRequired": "Enter a tag.",
+        "selectionInvalid": "Select between 1 and 100 tickets.",
+        "failed": "Could not save the tag. Please try again."
       }
     }
   },
