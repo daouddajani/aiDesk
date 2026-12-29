@@ -6,12 +6,13 @@ import type {
   AgentSkills,
   ClassifyResult,
   SuggestedAnswer,
+  TaggingContext,
   UsageLogger,
 } from "./types";
 import { matchAgentByKeyword } from "./keywordMatch";
 import { OpenAIEmbeddings } from "./embeddings";
 import {
-  CLASSIFY_SYSTEM_PROMPT,
+  classifySystemPrompt,
   classifyUserPrompt,
   parseClassifyJson,
   parseJsonText,
@@ -36,11 +37,15 @@ export class OpenAIProvider implements AIProvider {
     this.embeddings = new OpenAIEmbeddings(apiKey, logUsage);
   }
 
-  async classify(subject: string, body: string): Promise<ClassifyResult> {
+  async classify(
+    subject: string,
+    body: string,
+    tagging?: TaggingContext,
+  ): Promise<ClassifyResult> {
     const text = await this.chatJson(
       "classify",
-      CLASSIFY_SYSTEM_PROMPT,
-      classifyUserPrompt(subject, body),
+      classifySystemPrompt(tagging),
+      classifyUserPrompt(subject, body, tagging),
     );
     return parseClassifyJson(text, body);
   }

@@ -12,6 +12,18 @@ export type ClassifyResult = {
   cleanBody: string;
 };
 
+export type TagExample = {
+  subject: string;
+  excerpt: string;
+  category: string;
+};
+
+// What classify() is told about how this company tags its tickets.
+export type TaggingContext = {
+  tags: string[];
+  examples: TagExample[];
+};
+
 export type AgentSkills = {
   id: string;
   skills: string[];
@@ -41,7 +53,11 @@ export type UsageLogger = (
 ) => Promise<void>;
 
 export interface AIProvider {
-  classify(subject: string, body: string): Promise<ClassifyResult>;
+  classify(
+    subject: string,
+    body: string,
+    tagging?: TaggingContext,
+  ): Promise<ClassifyResult>;
   // Turns an admin's free-text message into a status page change. The result
   // is unvalidated model output; see parseStatusAction().
   draftStatusUpdate(message: string, context: StatusDraftContext): Promise<unknown>;

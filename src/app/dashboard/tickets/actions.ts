@@ -7,12 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTicketReply } from "@/lib/sendTicketReply";
 import { getAIProviderForCompany } from "@/lib/ai";
+import { canonicalTag, tagKey } from "@/lib/ai/tagLearning";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
 import { localDateStringToUtcISO } from "@/lib/timezone";
 import { attachmentStorageKey } from "@/lib/ticketIngestion";
 import { sendSurveyInvitation } from "@/lib/survey";
 import { awardMilestoneBadges } from "@/lib/badges";
+import { loadCompanyTags } from "@/lib/companyTags";
 
 // The inbox view shows the ticket inside /dashboard/tickets, next to a list
 // and counts that the same change can affect.
@@ -759,11 +761,20 @@ export async function updateTicketCategory(
 
   const raw = String(formData.get("category") ?? "").trim();
   // Same 100-char cap the AI classifier applies when it first sets this.
-  const category = raw ? raw.slice(0, 100) : null;
+  let category = raw ? raw.slice(0, 100) : null;
+  if (category) {
+    const tags = await loadCompanyTags(ctx.supabase, ctx.companyId).catch(() => []);
+    category = canonicalTag(category, tags.map((row) => row.tag));
+  }
 
   const { error } = await ctx.supabase
     .from("tickets")
-    .update({ category })
+    // Saving counts as confirming, even when the tag didn't change — only
+    // confirmed tags teach the AI (see lib/ai/tagLearning.ts).
+    .update({
+      category,
+      category_confirmed_at: category ? new Date().toISOString() : null,
+    })
     .eq("id", ticketId);
 
   if (error) return { error: t("failed") };
@@ -771,6 +782,28 @@ export async function updateTicketCategory(
   revalidateTicket(ticketId);
   revalidatePath("/dashboard/tags");
   return { success: true };
+}
+
+// Renames a tag on every ticket that has it; naming another existing tag
+// merges the two.
+export async function renameTag(_prevState: unknown, formData: FormData) {
+  const t = await getTranslations("tagsPage.rename.errors");
+  const ctx = await requireCompanyAdmin();
+  if (!ctx) return { error: t("unauthorized") };
+
+  const from = String(formData.get("from") ?? "").trim();
+  const to = String(formData.get("to") ?? "").trim().slice(0, 100).trim();
+  if (!from || !to) return { error: t("nameRequired") };
+
+  const { error } = await ctx.supabase.rpc("rename_ticket_category", {
+    p_from: from,
+    p_to: to,
+  });
+  if (error) return { error: t("failed") };
+
+  revalidatePath("/dashboard/tags");
+  revalidatePath("/dashboard/tickets");
+  redirect(`/dashboard/tags?tag=${encodeURIComponent(tagKey(to))}`);
 }
 
 export async function deleteComment(_prevState: unknown, formData: FormData) {

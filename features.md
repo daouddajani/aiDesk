@@ -35,7 +35,7 @@ Customers never need an account, a portal or a password. Everything works by ema
 - **Internal notes** are visible to the team only and never emailed to the customer.
 - **@mention a teammate** in a note to pull them in. They are notified instantly.
 - **A full activity feed** shows every reply, note, customer response, reopen and archive in one timeline.
-- **Categories and tags** keep tickets organized and searchable.
+- **Categories and tags** keep tickets organized and searchable. Admins can rename a tag on all its tickets at once, or merge two tags that mean the same thing.
 - **Suggested past solutions** (AI): similar tickets that were already solved, with their solutions, shown right on the ticket.
 
 ### Staying on top of the work
@@ -92,7 +92,7 @@ Customers never need an account, a portal or a password. Everything works by ema
 
 ### AI (bring your own key)
 - **Choose your provider:** OpenAI, Anthropic (Claude) or Google Gemini, using your company's own API key. Keys are stored encrypted.
-- **Automatic classification** sorts each new ticket into a category.
+- **Automatic classification that learns from your team** sorts each new ticket into a category. It reuses the tags you already have, and follows the ones your admins corrected or confirmed on similar tickets, so it tags more like your team over time.
 - **Agent suggestion** recommends the best agent based on skills.
 - **Suggested past solutions** search previously solved tickets for answers to new ones.
 - **Junk detection** for mailboxes that have no built-in spam signal.

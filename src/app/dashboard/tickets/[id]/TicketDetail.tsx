@@ -14,6 +14,7 @@ import { textDir } from "@/lib/textDir";
 import { getCompanyTimezone } from "@/lib/companyTimezone";
 import { TakeOwnershipButton } from "./TakeOwnershipButton";
 import { ReassignTicketForm } from "./ReassignTicketForm";
+import { loadCompanyTags } from "@/lib/companyTags";
 import { EditCategoryForm } from "./EditCategoryForm";
 import { CommentForm } from "./CommentForm";
 import { CloseTicketForm } from "./CloseTicketForm";
@@ -272,7 +273,7 @@ export async function TicketDetail({
   const { data: ticket } = await supabase
     .from("tickets")
     .select(
-      "id, subject, sender_email, sender_name, description, status, assigned_agent_id, ai_suggested_agent_id, received_at, solution_text, archived_at, watcher_emails, category",
+      "id, subject, sender_email, sender_name, description, status, assigned_agent_id, ai_suggested_agent_id, received_at, solution_text, archived_at, watcher_emails, category, category_confirmed_at",
     )
     .eq("id", id)
     .single();
@@ -293,6 +294,7 @@ export async function TicketDetail({
     { data: assignmentLog },
     { data: timeEntries },
     timezone,
+    companyTags,
   ] = await Promise.all([
     supabase
       .from("ticket_comments")
@@ -319,6 +321,9 @@ export async function TicketDetail({
       .select("id, agent_id, started_at, ended_at")
       .eq("ticket_id", id),
     getCompanyTimezone(supabase, profile.company_id),
+    profile.role === "company_admin"
+      ? loadCompanyTags(supabase, profile.company_id).catch(() => [])
+      : [],
   ]);
 
   const commentIds = (comments ?? []).map((c) => c.id);
@@ -605,7 +610,18 @@ export async function TicketDetail({
             {ticket.category ?? t("tickets.category.uncategorized")}
           </MetaRow>
           <div className="pb-2">
-            <EditCategoryForm ticketId={ticket.id} category={ticket.category} />
+            <EditCategoryForm
+              key={ticket.category ?? ""}
+              ticketId={ticket.id}
+              category={ticket.category}
+              confirmed={Boolean(ticket.category_confirmed_at)}
+              tagListId="company-tags"
+            />
+            <datalist id="company-tags">
+              {companyTags.map(({ tag }) => (
+                <option key={tag} value={tag} />
+              ))}
+            </datalist>
           </div>
         </>
       )}

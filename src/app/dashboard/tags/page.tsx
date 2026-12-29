@@ -6,6 +6,9 @@ import { getCurrentProfile, getCurrentUser } from "@/lib/currentUser";
 import { resolvePagination } from "@/lib/pagination";
 import { fetchAllRows } from "@/lib/supabaseRows";
 import { TicketPagination } from "@/components/TicketPagination";
+import { loadCompanyTags } from "@/lib/companyTags";
+import { tagKey } from "@/lib/ai/tagLearning";
+import { RenameTagForm } from "./RenameTagForm";
 import { EditCategoryForm } from "../tickets/[id]/EditCategoryForm";
 
 // Sentinel filter value for tickets with no category at all.
@@ -13,13 +16,19 @@ const UNCATEGORIZED = "__none";
 
 // Same case/whitespace normalization the Reports page groups categories by,
 // so "Billing" and "billing " are one tag here too.
-function tagKey(category: string | null) {
-  return category?.trim().toLowerCase() || UNCATEGORIZED;
+function ticketTagKey(category: string | null) {
+  return tagKey(category ?? "") || UNCATEGORIZED;
 }
 
-function buildHref(params: { tag?: string; page?: string; pageSize?: string }) {
+function buildHref(params: {
+  tag?: string;
+  unconfirmed?: string;
+  page?: string;
+  pageSize?: string;
+}) {
   const query = new URLSearchParams();
   if (params.tag) query.set("tag", params.tag);
+  if (params.unconfirmed) query.set("unconfirmed", params.unconfirmed);
   if (params.page) query.set("page", params.page);
   if (params.pageSize) query.set("pageSize", params.pageSize);
   const qs = query.toString();
@@ -29,7 +38,12 @@ function buildHref(params: { tag?: string; page?: string; pageSize?: string }) {
 export default async function TagsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tag?: string; page?: string; pageSize?: string }>;
+  searchParams: Promise<{
+    tag?: string;
+    unconfirmed?: string;
+    page?: string;
+    pageSize?: string;
+  }>;
 }) {
   const params = await searchParams;
   const t = await getTranslations();
@@ -48,37 +62,34 @@ export default async function TagsPage({
 
   // Paged past Supabase's 1000-row response cap so every ticket's tag counts.
   const companyId = profile.company_id;
-  const allTickets = await fetchAllRows<{
-    id: string;
-    subject: string;
-    category: string | null;
-  }>((rangeFrom, rangeTo) =>
-    supabase
-      .from("tickets")
-      .select("id, subject, category")
-      .eq("company_id", companyId)
-      .is("archived_at", null)
-      .order("received_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(rangeFrom, rangeTo),
-  );
+  const [companyTags, allTickets] = await Promise.all([
+    loadCompanyTags(supabase, companyId),
+    fetchAllRows<{
+      id: string;
+      subject: string;
+      category: string | null;
+      category_confirmed_at: string | null;
+    }>((rangeFrom, rangeTo) =>
+      supabase
+        .from("tickets")
+        .select("id, subject, category, category_confirmed_at")
+        .eq("company_id", companyId)
+        .is("archived_at", null)
+        .order("received_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(rangeFrom, rangeTo),
+    ),
+  ]);
 
-  // One dropdown option per normalized tag, labelled with the first spelling
-  // seen, alphabetized.
-  const tagOptions = new Map<string, string>();
-  for (const ticket of allTickets ?? []) {
-    const key = tagKey(ticket.category);
-    if (key !== UNCATEGORIZED && !tagOptions.has(key)) {
-      tagOptions.set(key, ticket.category!.trim());
-    }
-  }
-  const sortedTagOptions = [...tagOptions.entries()].sort((a, b) =>
-    a[1].localeCompare(b[1]),
-  );
+  const tags = companyTags.filter((row) => row.ticket_count > 0);
+  const selectedTag = companyTags.find((row) => tagKey(row.tag) === params.tag);
+  const unconfirmedOnly = params.unconfirmed === "1";
 
-  const tickets = params.tag
-    ? (allTickets ?? []).filter((tk) => tagKey(tk.category) === params.tag)
-    : (allTickets ?? []);
+  const tickets = allTickets.filter(
+    (tk) =>
+      (!params.tag || ticketTagKey(tk.category) === params.tag) &&
+      (!unconfirmedOnly || !tk.category_confirmed_at),
+  );
 
   const { page, pageSize, totalPages, start, end } = resolvePagination(
     tickets.length,
@@ -92,6 +103,7 @@ export default async function TagsPage({
       <h1 className="text-[22px] font-extrabold tracking-tight text-ink md:text-[27px]">
         {t("tagsPage.title")}
       </h1>
+      <p className="max-w-2xl text-sm text-ink-sub">{t("tagsPage.description")}</p>
 
       <form className="flex flex-wrap items-end gap-3 text-sm">
         {params.pageSize && (
@@ -108,16 +120,23 @@ export default async function TagsPage({
             className="rounded-[10px] border border-border bg-surface px-2.5 py-1.5 text-sm text-ink"
           >
             <option value="">{t("tagsPage.allTags")}</option>
-            <option value={UNCATEGORIZED}>
-              {t("tickets.category.uncategorized")}
-            </option>
-            {sortedTagOptions.map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
+            <option value={UNCATEGORIZED}>{t("tickets.category.uncategorized")}</option>
+            {tags.map(({ tag, ticket_count }) => (
+              <option key={tag} value={tagKey(tag)}>
+                {tag} ({ticket_count})
               </option>
             ))}
           </select>
         </div>
+        <label className="flex items-center gap-2 py-2 text-[13px] font-medium text-ink-sub">
+          <input
+            type="checkbox"
+            name="unconfirmed"
+            value="1"
+            defaultChecked={unconfirmedOnly}
+          />
+          {t("tagsPage.unconfirmedOnly")}
+        </label>
         <button
           type="submit"
           className="rounded-[10px] border border-border bg-surface px-4 py-2 text-sm font-bold text-ink hover:bg-surface-alt"
@@ -125,6 +144,21 @@ export default async function TagsPage({
           {t("tagsPage.apply")}
         </button>
       </form>
+
+      {selectedTag && (
+        <RenameTagForm
+          key={selectedTag.tag}
+          tag={selectedTag.tag}
+          ticketCount={selectedTag.total_count}
+          tags={companyTags.map((row) => row.tag)}
+        />
+      )}
+
+      <datalist id="company-tags">
+        {tags.map(({ tag }) => (
+          <option key={tag} value={tag} />
+        ))}
+      </datalist>
 
       <div className="rounded-2xl border border-border bg-surface p-0 shadow-card">
         <div className="overflow-x-auto">
@@ -159,6 +193,8 @@ export default async function TagsPage({
                       key={ticket.category ?? ""}
                       ticketId={ticket.id}
                       category={ticket.category}
+                      confirmed={Boolean(ticket.category_confirmed_at)}
+                      tagListId="company-tags"
                     />
                   </td>
                 </tr>
@@ -182,10 +218,20 @@ export default async function TagsPage({
           to={end}
           total={tickets.length}
           buildPageHref={(p) =>
-            buildHref({ tag: params.tag, pageSize: params.pageSize, page: String(p) })
+            buildHref({
+              tag: params.tag,
+              unconfirmed: params.unconfirmed,
+              pageSize: params.pageSize,
+              page: String(p),
+            })
           }
           buildPageSizeHref={(s) =>
-            buildHref({ tag: params.tag, pageSize: String(s), page: "1" })
+            buildHref({
+              tag: params.tag,
+              unconfirmed: params.unconfirmed,
+              pageSize: String(s),
+              page: "1",
+            })
           }
         />
       </div>

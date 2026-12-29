@@ -310,7 +310,8 @@
         "unauthorized": "Not authorized.",
         "ticketMissing": "Ticket not found.",
         "failed": "Could not update the category. Please try again."
-      }
+      },
+      "confirmed": "Confirmed by an admin. The AI learns from it."
     },
     "reopenForm": {
       "trigger": "Reopen ticket",
@@ -724,7 +725,23 @@
       "subject": "Subject",
       "tag": "Tag"
     },
-    "noTickets": "No tickets match this tag."
+    "noTickets": "No tickets match this tag.",
+    "description": "The AI tags new emails using these tags and learns from the ones you confirm (✓). Press Save on a ticket to confirm its tag, even if it's already right.",
+    "unconfirmedOnly": "Unconfirmed only",
+    "rename": {
+      "trigger": "Rename this tag",
+      "title": "Rename “{tag}”",
+      "nameLabel": "New name",
+      "countNote": "{count, plural, one {This changes the tag on # ticket, archived ones included.} other {This changes the tag on # tickets, archived ones included.}}",
+      "mergeNote": "“{tag}” already exists. The two tags will be merged, and this can't be undone.",
+      "submit": "Rename",
+      "submitMerge": "Merge",
+      "errors": {
+        "unauthorized": "Not authorized.",
+        "nameRequired": "Enter the new name.",
+        "failed": "Could not rename the tag. Please try again."
+      }
+    }
   },
   "surveyBuilder": {
     "title": "Customer survey",

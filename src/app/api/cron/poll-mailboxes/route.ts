@@ -12,6 +12,12 @@ import {
   type IncomingEmail,
 } from "@/lib/ticketIngestion";
 import { getAIProviderForCompany, type AIProvider, type AgentSkills } from "@/lib/ai";
+import {
+  canonicalTag,
+  loadTagLearning,
+  pickExamples,
+  type TagLearning,
+} from "@/lib/ai/tagLearning";
 import { stripQuotedReply } from "@/lib/emailQuote";
 import { isAutomatedEmail } from "@/lib/automatedEmail";
 import type { WorkingHoursConfig } from "@/lib/workingHours";
@@ -29,6 +35,7 @@ export const maxDuration = 300;
 // that when a provider is configured.
 async function classifyForTicket(
   aiProvider: AIProvider | null,
+  getTagLearning: () => Promise<TagLearning>,
   agents: AgentSkills[],
   subject: string,
   bodyText: string,
@@ -49,7 +56,11 @@ async function classifyForTicket(
       category: null,
     };
   try {
-    const classification = await aiProvider.classify(subject, quoteStripped);
+    const { tags, confirmed } = await getTagLearning();
+    const classification = await aiProvider.classify(subject, quoteStripped, {
+      tags,
+      examples: pickExamples(confirmed, subject, quoteStripped),
+    });
     if (checkJunk && classification.isJunk) {
       return {
         isJunk: true,
@@ -58,15 +69,16 @@ async function classifyForTicket(
         category: null,
       };
     }
+    const category = canonicalTag(classification.category, tags);
     const suggestedAgentId = await aiProvider.suggestAgent(
-      classification.category,
+      category,
       agents,
     );
     return {
       isJunk: false,
       suggestedAgentId,
       cleanBody: classification.cleanBody,
-      category: classification.category,
+      category,
     };
   } catch {
     return {
@@ -76,6 +88,21 @@ async function classifyForTicket(
       category: null,
     };
   }
+}
+
+// Loaded on the first message that needs it, then reused for the rest of the
+// poll — most polls find no new email. A failure only means the AI tags
+// without the company's history; it must never stop email intake.
+function lazyTagLearning(
+  adminClient: ReturnType<typeof createAdminClient>,
+  companyId: string,
+): () => Promise<TagLearning> {
+  let loading: Promise<TagLearning> | null = null;
+  return () =>
+    (loading ??= loadTagLearning(adminClient, companyId).catch((err) => {
+      console.error(`loading tag history failed for ${companyId}:`, err);
+      return { tags: [], confirmed: [] };
+    }));
 }
 
 async function loadAgentSkills(
@@ -171,6 +198,7 @@ async function pollMicrosoftCompany(
   const agents = await loadAgentSkills(adminClient, company.id);
   const agentEmailMap = await loadAgentEmailMap(adminClient, agents);
   const aiProvider = await getAIProviderForCompany(adminClient, company.id);
+  const getTagLearning = lazyTagLearning(adminClient, company.id);
   // company.default_agent_id may point at an agent who's since been
   // disabled (loadAgentSkills already excludes disabled agents) — fall back
   // to unassigned rather than assigning a disabled agent.
@@ -223,6 +251,7 @@ async function pollMicrosoftCompany(
 
     const { suggestedAgentId, cleanBody, category } = await classifyForTicket(
       aiProvider,
+      getTagLearning,
       agents,
       message.subject ?? "",
       message.bodyText,
@@ -345,6 +374,7 @@ async function pollImapCompany(
   const agents = await loadAgentSkills(adminClient, company.id);
   const agentEmailMap = await loadAgentEmailMap(adminClient, agents);
   const aiProvider = await getAIProviderForCompany(adminClient, company.id);
+  const getTagLearning = lazyTagLearning(adminClient, company.id);
   // company.default_agent_id may point at an agent who's since been
   // disabled (loadAgentSkills already excludes disabled agents) — fall back
   // to unassigned rather than assigning a disabled agent.
@@ -382,6 +412,7 @@ async function pollImapCompany(
 
     const { isJunk, suggestedAgentId, cleanBody, category } = await classifyForTicket(
       aiProvider,
+      getTagLearning,
       agents,
       message.subject ?? "",
       message.bodyText,
